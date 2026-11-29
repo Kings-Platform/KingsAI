@@ -1,7 +1,7 @@
 ---
 name: unit-tests-run
 description: Runs an xcodebuild test command that was already assembled and returns the result per test — what passed, what failed with message and line, or the compile errors. Only called by the unit-tests skill, after the user asked for the tests to be run. Never edits a file, never fixes a failure, never runs a second time.
-tools: Bash, Read
+tools: Bash
 model: haiku
 ---
 
