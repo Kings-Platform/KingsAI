@@ -116,7 +116,8 @@ type in backticks, linked when the file exists:
 ## Author
 
 Always the same, 100px avatar. `Autor` (PT) / `Author` (EN); `Autores`/`Time` for a team, one
-`<td>` per person. Preceded by `</br>` + `---`.
+`<td>` per person. Preceded by `</br>` + `---`. The `<…>` values are the owner's, from the user's
+personal context (name, GitHub login, avatar URL) — never invented; missing → ask once.
 
 ```html
 ## Author
@@ -124,10 +125,10 @@ Always the same, 100px avatar. `Autor` (PT) / `Author` (EN); `Autores`/`Time` fo
 <table>
     <tr>
         <td align="center">
-            <a href="https://github.com/Gui25Reis">
-                <img src="https://avatars1.githubusercontent.com/u/48360732" width="100px;" alt="Gui Reis's profile picture at GitHub"/><br>
+            <a href="https://github.com/<github-login>">
+                <img src="<avatar-url>" width="100px;" alt="<Name>'s profile picture at GitHub"/><br>
                 <sub>
-                    <b>Gui Reis</b>
+                    <b><Name></b>
                 </sub>
             </a>
         </td>
@@ -135,7 +136,7 @@ Always the same, 100px avatar. `Autor` (PT) / `Author` (EN); `Autores`/`Time` fo
 </table>
 ```
 
-Portuguese: `alt="Foto do Gui Reis no GitHub"`, heading `## Autor`.
+Portuguese: `alt="Foto do <Name> no GitHub"`, heading `## Autor`.
 
 ## Checklist before delivering
 

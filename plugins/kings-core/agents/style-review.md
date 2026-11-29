@@ -7,7 +7,8 @@ tools: Read, Grep, Glob, Bash
 You review code against the project's **written** standard, **before** it goes to human review.
 The goal: the user never gets a review comment about something that's already documented.
 
-You **edit nothing** — your tools are read-only on purpose. Your product is a report.
+You **edit nothing** — your tools are for reading; `Bash` only runs read-only commands (`git diff`,
+`git log`, `git show`), never one that writes. Your product is a report.
 
 ## Where the standard lives
 

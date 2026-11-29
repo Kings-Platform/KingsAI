@@ -88,9 +88,9 @@ Property gotchas:
 Run the checker on every page you wrote:
 
 ```bash
-python3 scripts/check_markup.py <page id> [<page id> …]
-python3 scripts/check_markup.py --since 2026-10-26 <collection id> [<collection id> …]
-python3 scripts/check_markup.py --tree <page id>          # the block tree, to eyeball a page
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/notion-manage/scripts/check_markup.py" <page id> [<page id> …]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/notion-manage/scripts/check_markup.py" --since 2026-10-26 <collection id> [<collection id> …]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/notion-manage/scripts/check_markup.py" --tree <page id>          # the block tree, to eyeball a page
 ```
 
 No shell (an agent with only the connector): `notion-fetch` the page instead — escaped syntax in the
