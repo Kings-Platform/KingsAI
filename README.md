@@ -80,16 +80,18 @@ default branch.
 ## Global instructions
 
 Plugins can't carry always-on instructions, so [`claude-md/global.md`](claude-md/global.md) is
-linked as the user's `CLAUDE.md`. It imports two private files, kept outside this repo:
+linked as the user's `CLAUDE.md`. It imports three files from `~/.kings-ai/`, outside this repo:
 
 | File | What it holds |
 |---|---|
-| `~/.kings-ai/personal.md` | Personal context — who you are, how you like to work |
-| `~/.kings-ai/paths.md` | This machine's **path overrides** — see [Named paths](#named-paths) |
+| `~/.kings-ai/personal.md` | Personal context — who you are, how you like to work. Private |
+| `~/.kings-ai/paths.default.md` | A link to [`claude-md/paths.md`](claude-md/paths.md), the named-path **defaults** |
+| `~/.kings-ai/paths.md` | This machine's **path overrides** — see [Named paths](#named-paths). Private |
 
 ```bash
-# Links ~/.claude/CLAUDE.md to global.md (the previous one is kept as .bak) and creates the two
-# private files from their templates, if missing
+# Links ~/.claude/CLAUDE.md to global.md (a previous real file is kept as a dated .bak), links the
+# path defaults as ~/.kings-ai/paths.default.md and creates the two private files from their
+# templates, if missing. Safe to run again
 ./KingsAI/install/install.sh
 ```
 
@@ -119,7 +121,8 @@ A work machine pointing the Swift skills to the company's own guide:
 | `SWIFT_UNIT_TESTS` | `~/Repos/docs/StyleGuide/unit-tests/README.md` |
 ```
 
-A name that resolves to a missing file is asked for, never guessed. New name: add it to
+A source whose file doesn't exist on this machine is skipped and the next one applies; when
+nothing resolves, Claude asks — it never guesses another location. New name: add it to
 `claude-md/paths.md` with its default.
 
 ## Structure
@@ -131,7 +134,7 @@ A name that resolves to a missing file is asked for, never guessed. New name: ad
 | `plugins/<name>/agents/` | Subagents, one `.md` each |
 | `plugins/<name>/skills/<skill>/SKILL.md` | Skills |
 | [`claude-md/`](claude-md/) | Always-on instructions, linked into `~/.claude/` |
-| [`install/`](install/) | Links the instructions and creates the personal file from [`personal.example.md`](install/personal.example.md) |
+| [`install/`](install/) | Links the instructions and the path defaults, and creates the two private files from [`personal.example.md`](install/personal.example.md) and [`paths.example.md`](install/paths.example.md) |
 
 ## Adding to a plugin
 
