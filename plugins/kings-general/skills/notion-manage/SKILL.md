@@ -12,6 +12,8 @@ Two ways to write, and the job decides which:
 | Page **content** written as Markdown (a new page, a section, a whole body) | Notion connector: `notion-create-pages`, `notion-update-page` |
 | Exact block edits (fix one heading, append blocks, a table built in code), properties in bulk, file uploads, trash, queries by date | Notion API through the `ntn` CLI (`ntn api <path>`) |
 
+Database **automations** (notify on a status change…) have no API: [notion-automations](../notion-automations/SKILL.md).
+
 Whatever wrote it, **read the page back** before reporting success (§4). A call that returns
 without error has not proven anything: the connector stores unsupported syntax as literal text,
 silently.
