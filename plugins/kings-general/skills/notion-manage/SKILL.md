@@ -67,6 +67,17 @@ echo '<json>' | perl -e 'alarm 60; exec @ARGV' ntn api /v1/pages/<id> -X PATCH -
 | Remove a page | `PATCH /v1/pages/<id>` with `{"in_trash": true}` (recoverable for 30 days) |
 | Upload a file | `ntn files create` → a `file_upload` id → a `pdf` / `file` block or a Files property |
 
+**Markdown through the API** (a report a script writes, a long body built by a job): never convert it by
+hand. [`scripts/notion_blocks.py`](scripts/notion_blocks.py) turns Markdown into blocks — titles, tables,
+lists with one level inside, quotes, bold with links inside, code — and cleans HTML a model left behind.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/notion-manage/scripts/notion_blocks.py" report.md --append <page id>
+```
+
+A script of the user's imports it instead (`blocks(markdown)`, `rich`, `paragraph`, `table`…) and sends the
+blocks its own way. A `DELETE` goes with **no body**: with an empty one `ntn` skips the call without an error.
+
 Property gotchas:
 
 - A **Status** property is written `{"status": {"name": "…"}}`, not `select` — the API answers
