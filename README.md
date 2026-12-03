@@ -125,6 +125,26 @@ A source whose file doesn't exist on this machine is skipped and the next one ap
 nothing resolves, Claude asks — it never guesses another location. New name: add it to
 `claude-md/paths.md` with its default.
 
+### Only the named path, in your own `CLAUDE.md`
+
+You don't have to adopt `global.md` (the author's working rules) to use a plugin. Keep your
+`CLAUDE.md` and add the names you need, with the same table shape:
+
+```markdown
+## Named paths
+
+Skills cite a name instead of a path; each value is the index of what the name maps.
+
+| Name | Path |
+|---|---|
+| `CAREER_PROFILE` | `~/.kings-ai/career/README.md` |
+```
+
+That is the whole route: the skills read the name from the instructions in context. `kings-career`
+also falls back to that default location when nothing maps the name and the file exists.
+`install.sh` stays for whoever wants `global.md`; it respects `CLAUDE_CONFIG_DIR`, so the route can
+be tried in a throwaway config too.
+
 ## Structure
 
 | Path | What it is |
@@ -158,6 +178,9 @@ export CLAUDE_CONFIG_DIR="$(mktemp -d)"
 claude plugin marketplace add ./KingsAI
 claude plugin install kings-core@kingsai --scope user
 claude plugin list
+
+# Scripts: Python 3.9+, standard library only — run each with -I on sample input
+python3 -I plugins/kings-career/skills/job-sweep/scripts/sources_run.py --help
 ```
 
 </br>
