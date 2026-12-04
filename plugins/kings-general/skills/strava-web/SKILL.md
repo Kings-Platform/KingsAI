@@ -1,0 +1,55 @@
+---
+name: strava-web
+description: How to read and edit the user's own Strava activities through the website, in their logged-in Chrome, without an API app — list activities, change title, description and tags without losing the other fields, read the per-length times of a swim, and what the website can't do (strength sets). Use before ANY Strava work, in any workflow, and when the user says "rename this activity", "fix my Strava titles", "put this description on my run", "list my activities of this week", "arruma o título no Strava", "edita a atividade", "lista meus treinos do Strava". The user's own naming pattern and workouts live in their personal notes or skill, not here.
+---
+
+# Strava on the web
+
+Mechanics only: **what** to write is the caller's. Listing and saving go to the **`strava-editor`**
+agent; this skill prepares its input and judges its answer.
+
+## Requirements
+
+- Claude in Chrome connected, with the user logged in at `www.strava.com`. Logged out → the user
+  signs in; never type a password
+- Only the user's own activities
+
+## How to do it
+
+| Need | Do |
+|---|---|
+| See activities | Call `strava-editor` with `MODE: list` and `SINCE` (the earliest date needed, not the whole history) |
+| Change activities | `MODE: save` with one item per activity: id, current title, and only the fields that change |
+| Understand a swim | `MODE: lengths` with the id: seconds per pool length |
+
+Pass `SCRIPT`, the absolute path of `scripts/strava.js` in this skill's folder.
+
+**Before saving:** the user asked for that change, or approved the list. For more than 10
+activities, show a before → after table first, save one, check it, then send the rest in batches of 10.
+
+**After saving:** `ok: true` means the new values were read back and nothing else changed. Anything
+in `unexpected` is a side effect: stop, tell the user and restore it before going on.
+
+## What was learned the hard way
+
+- Saving sends the **whole** activity. The list doesn't return two form fields, `activity[tags][]`
+  and `activity[trainer]`; leaving them out erases the tags and the indoor flag. The script fills both
+- `PATCH /activities/{id}` with only the name keeps the indoor flag but **erases the tags**: don't use it
+- Tags come back as numbers and are saved by name. The script knows the confirmed pairs and refuses
+  an activity with any other. To map one, open the activity's inline editor, see which box is
+  ticked, and add the pair to `TAG_NAMES`
+- These are the site's internal endpoints: they can change without notice. An error → report it,
+  don't improvise another request
+
+## What the website doesn't do
+
+Strength exercises (sets, reps, weight) don't appear in the web editor. In the mobile app, the
+activity's **Add exercises** takes typed text, photo, voice or a recent workout, so the most this
+skill can do is prepare the text for the user to paste. See
+[Strava's article](https://support.strava.com/en-us/articles/15401547-strength-training).
+
+## What this skill never does
+
+- Delete an activity, or change its visibility, sport or data
+- Give kudos, comment, follow or message
+- Copy the session's cookie or token out of the browser
