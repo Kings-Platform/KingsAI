@@ -48,6 +48,14 @@ activity's **Add exercises** takes typed text, photo, voice or a recent workout,
 skill can do is prepare the text for the user to paste. See
 [Strava's article](https://support.strava.com/en-us/articles/15401547-strength-training).
 
+## Which exercises Strava knows
+
+`python3 -I scripts/exercises.py [term ...]` searches the exercise types published in
+[Strava's upload documentation](https://developers.strava.com/docs/uploads/) (about 650, English
+identifiers; `exercises.py CALF`, `exercises.py DECLINE CRUNCH`). No login needed. It is the list for
+uploads: the app's own library and its translated names may differ. An exercise that isn't there →
+say so and offer the closest ones; never pretend one matches.
+
 ## What this skill never does
 
 - Delete an activity, or change its visibility, sport or data
