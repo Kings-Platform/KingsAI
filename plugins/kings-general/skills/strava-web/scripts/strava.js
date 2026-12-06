@@ -3,9 +3,9 @@
 window.strava = (() => {
   const HEADERS = { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' };
   // Tags come back as numeric ids but are saved by name. Only confirmed pairs go here.
-  const TAG_NAMES = { 3: 'Commute', 13: 'WithPet' };
-  // Set by Strava itself, kept by a save that doesn't mention it.
-  const AUTOMATIC_TAGS = ['6'];
+  const TAG_NAMES = { 2: 'Workout', 3: 'Commute', 13: 'WithPet' };
+  // Set by Strava itself (4 virtual ride, 5 run, 6 ride, 8 hike), never ticked in the editor, kept by a save that doesn't mention them.
+  const AUTOMATIC_TAGS = ['4', '5', '6', '8'];
   const ALL_TAGS = ['Race', 'Workout', 'LongRun', 'Commute', 'ForACause', 'Recovery', 'WithKid', 'WithPet', 'Competition'];
 
   const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -22,7 +22,8 @@ window.strava = (() => {
   }
 
   // Newest first, every activity whose local start is on or after `since` (YYYY-MM-DD).
-  async function models(since, maxPages = 10) {
+  // Pages are only fetched until `since` is reached, so a high cap costs nothing for recent dates.
+  async function models(since, maxPages = 60) {
     const found = [];
     for (let number = 1; number <= maxPages; number++) {
       const batch = await page(number);
