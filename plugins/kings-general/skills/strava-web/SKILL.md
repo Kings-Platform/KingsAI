@@ -19,13 +19,21 @@ agent; this skill prepares its input and judges its answer.
 | Need | Do |
 |---|---|
 | See activities | Call `strava-editor` with `MODE: list` and `SINCE` (the earliest date needed, not the whole history) |
-| Change activities | `MODE: save` with one item per activity: id, current title, and only the fields that change |
+| Change activities | `MODE: save` with one item per activity: id, current title, and only the fields that change. Many items go in one call: the agent saves them in chunks of 10 and stops at the first failure |
 | Understand a swim | `MODE: lengths` with the id: seconds per pool length |
 
 Pass `SCRIPT`, the absolute path of `scripts/strava.js` in this skill's folder.
 
 **Before saving:** the user asked for that change, or approved the list. For more than 10
 activities, show a before → after table first, save one, check it, then send the rest in batches of 10.
+
+**Old activities:** the script refuses to save one from before 2023 unless the call carries
+`ALLOW_OLD: yes`. Pass it only after the user approved that, knowing the times are recomputed.
+
+**A big batch:** keep the old titles somewhere recoverable (the user's notes or the page's
+`localStorage`) before the first save. Save one, then 10, then the rest, and at the end list
+everything again and compare every field with the plan: only name, description and tags may differ
+(and, for old activities, the recomputed times and elevation).
 
 **After saving:** `ok: true` means the new values were read back and nothing else changed. Anything
 in `unexpected` is a side effect: stop, tell the user and restore it before going on.

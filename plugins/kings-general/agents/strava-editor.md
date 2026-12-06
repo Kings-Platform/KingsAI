@@ -17,6 +17,8 @@ never reword, complete or fix it.
   `expectName` (the current title) and `changes` (`name`, `description`, `tags`: only what changes)
 - `lengths`: `ID`
 - `DRY_RUN`: `yes` to only show what would be saved
+- `ALLOW_OLD`: `yes` only when the caller says the user approved saving activities from before 2023
+  (Strava recomputes their times); without it the script refuses them
 
 ## Steps
 
@@ -26,9 +28,11 @@ never reword, complete or fix it.
 3. Run the whole content of `SCRIPT` with `javascript_tool`, unchanged. It answers `strava ready`.
 4. Run the mode:
    - **list:** `strava.show(await strava.list('<SINCE>'))`, then `get_page_text`
-   - **save:** one call per item, in order. Write the strings as JSON so line breaks survive:
-     `window.r = await strava.save('<id>', <changes>, { since: '<SINCE>', expectName: <title>, dryRun: <true|false> }); JSON.stringify({ ok: r.ok, changed: r.changed, unexpected: r.unexpected, name: r.after?.name, url: r.after?.url, error: r.error })`
-     For a dry run, use `strava.show(r)` and `get_page_text` instead
+   - **save:** a dry run is one `strava.save` per item with `dryRun: true`, shown with `strava.show(r)`
+     and `get_page_text`. A real save goes in chunks of at most 10 items per call (the browser tool
+     times out near 45 s), strings written as JSON so line breaks survive:
+     `window.r = await strava.saveMany([{ id: '<id>', expectName: <title>, changes: <changes> }, ...], { since: '<SINCE>', allowOld: <true|false> }); JSON.stringify(r)`
+     Send the next chunk only when `ok` is `true` and `remaining` shows what is left
    - **lengths:** `strava.show(await strava.lengths('<ID>'))`, then `get_page_text`
 5. An error, or `ok` that isn't `true` → **stop**, don't try the item again and don't start the next.
    A call that timed out may have saved: list again and report what is there.
