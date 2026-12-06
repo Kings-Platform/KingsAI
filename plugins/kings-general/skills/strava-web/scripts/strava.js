@@ -8,6 +8,10 @@ window.strava = (() => {
   const AUTOMATIC_TAGS = ['4', '5', '6', '8'];
   const ALL_TAGS = ['Race', 'Workout', 'LongRun', 'Commute', 'ForACause', 'Recovery', 'WithKid', 'WithPet', 'Competition'];
 
+  // Saving an activity this old makes Strava recompute its moving/elapsed time and elevation, and that
+  // can't be undone. Distance and GPS don't change.
+  const RECOMPUTED_BEFORE = '2023-01-01';
+
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const idOf = m => String(m.id_str || m.id);
   const localTime = m => new Date(m.start_date_local_raw * 1000).toISOString().slice(0, 16);
@@ -34,6 +38,20 @@ window.strava = (() => {
     throw new Error(`more than ${maxPages} pages since ${since}: use a later date`);
   }
 
+  // The one activity with this id, fetching pages only until it shows up. Where it was found is
+  // remembered: renaming never moves an activity, so the read-back and the neighbours start close to it.
+  const foundOn = new Map();
+  async function findModel(id, since, maxPages = 60) {
+    for (let number = Math.max(1, (foundOn.get(String(id)) || 1) - 1); number <= maxPages; number++) {
+      const batch = await page(number);
+      const hit = batch.find(m => idOf(m) === String(id));
+      if (hit) { foundOn.set(String(id), number); return hit; }
+      if (batch.length < 20 || localTime(batch[batch.length - 1]) < since) return undefined;
+      await wait(250);
+    }
+    return undefined;
+  }
+
   const summary = m => ({
     id: idOf(m), start: localTime(m), sport: m.sport_type, name: m.name, description: text(m.description),
     meters: Math.round(m.distance_raw), moving: m.moving_time, indoor: !!m.trainer, tags: tagsOf(m),
@@ -44,12 +62,16 @@ window.strava = (() => {
 
   // changes: { name?, description?, tags? }. What isn't given stays as it is.
   // since: a date on or before the activity's. expectName: refuse when the title changed meanwhile.
-  async function save(id, changes, { since, expectName, dryRun = false }) {
+  // allowOld: confirm that an activity from before RECOMPUTED_BEFORE may have its times recomputed.
+  async function save(id, changes, { since, expectName, dryRun = false, allowOld = false }) {
     const extra = Object.keys(changes).filter(k => !['name', 'description', 'tags'].includes(k));
     if (extra.length) throw new Error(`field not supported: ${extra}`);
-    const find = async () => (await models(since)).find(m => idOf(m) === String(id));
+    const find = () => findModel(id, since);
     const before = await find();
     if (!before) throw new Error(`activity ${id} not found since ${since}`);
+    if (localTime(before) < RECOMPUTED_BEFORE && !allowOld && !dryRun) {
+      throw new Error(`activity ${id} is from ${localTime(before).slice(0, 10)}: saving it makes Strava recompute its times, irreversibly. Ask the user, then pass allowOld: true`);
+    }
     if (expectName !== undefined && before.name !== expectName) throw new Error(`title is now "${before.name}"`);
 
     const tags = changes.tags || tagsOf(before);
@@ -81,6 +103,27 @@ window.strava = (() => {
     return { ok: matches && !unexpected.length, changed, unexpected, before: summary(before), after: summary(after) };
   }
 
+  // items: [{ id, changes, expectName? }]. Saves one after another, checking each read-back, and stops
+  // at the first failure so nothing else is touched. `first` saves only that many items (start with 1,
+  // then 10, then the rest). Returns what was done and what is left.
+  async function saveMany(items, { since, first = items.length, allowOld = false } = {}) {
+    const done = [];
+    for (const [index, item] of items.slice(0, first).entries()) {
+      let result;
+      try {
+        result = await save(item.id, item.changes, { since, expectName: item.expectName, allowOld });
+      } catch (error) {
+        return { ok: false, done, failedAt: index, error: String(error.message || error), remaining: items.slice(index).map(i => i.id) };
+      }
+      done.push({ id: String(item.id), ok: result.ok, unexpected: result.unexpected });
+      const nextPage = foundOn.get(String(item.id));
+      if (nextPage && items[index + 1]) foundOn.set(String(items[index + 1].id), foundOn.get(String(items[index + 1].id)) || nextPage);
+      if (!result.ok) return { ok: false, done, failedAt: index, result, remaining: items.slice(index + 1).map(i => i.id) };
+      await wait(500);
+    }
+    return { ok: true, done, remaining: items.slice(first).map(i => i.id) };
+  }
+
   // Seconds between distance updates. In a pool each update is one length, so slow lengths and
   // long gaps show how the session was built.
   async function lengths(id) {
@@ -104,6 +147,6 @@ window.strava = (() => {
     return `${box.textContent.length} characters on the page`;
   }
 
-  return { list, save, lengths, show };
+  return { list, save, saveMany, lengths, show };
 })();
 'strava ready'
