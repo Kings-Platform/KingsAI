@@ -37,7 +37,7 @@ in `unexpected` is a side effect: stop, tell the user and restore it before goin
 - `PATCH /activities/{id}` with only the name keeps the indoor flag but **erases the tags**: don't use it
 - Tags come back as numbers and are saved by name. The script knows the confirmed pairs (`Workout`,
   `Commute`, `WithPet`) and refuses an activity with any other. Four ids are set by Strava itself and
-  never show ticked in the editor: 4 (virtual ride), 5 (run), 6 (ride) and 8 (hike); a save keeps them To map one, open the activity's inline editor, see which box is
+  never show ticked in the editor: 4 (virtual ride), 5 (run), 6 (ride) and 8 (hike); a save keeps them. To map one, open the activity's inline editor, see which box is
   ticked, and add the pair to `TAG_NAMES`
 - Saving an **old** activity (roughly before 2023) makes Strava recompute its moving time, elapsed time
   and elevation with the current method: the changes can be large and can't be undone. Warn the user
