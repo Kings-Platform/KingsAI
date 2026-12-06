@@ -35,9 +35,13 @@ in `unexpected` is a side effect: stop, tell the user and restore it before goin
 - Saving sends the **whole** activity. The list doesn't return two form fields, `activity[tags][]`
   and `activity[trainer]`; leaving them out erases the tags and the indoor flag. The script fills both
 - `PATCH /activities/{id}` with only the name keeps the indoor flag but **erases the tags**: don't use it
-- Tags come back as numbers and are saved by name. The script knows the confirmed pairs and refuses
-  an activity with any other. To map one, open the activity's inline editor, see which box is
+- Tags come back as numbers and are saved by name. The script knows the confirmed pairs (`Workout`,
+  `Commute`, `WithPet`) and refuses an activity with any other. Four ids are set by Strava itself and
+  never show ticked in the editor: 4 (virtual ride), 5 (run), 6 (ride) and 8 (hike); a save keeps them. To map one, open the activity's inline editor, see which box is
   ticked, and add the pair to `TAG_NAMES`
+- Saving an **old** activity (roughly before 2023) makes Strava recompute its moving time, elapsed time
+  and elevation with the current method: the changes can be large and can't be undone. Warn the user
+  and get an explicit go before saving old ones; recent ones come back unchanged
 - These are the site's internal endpoints: they can change without notice. An error → report it,
   don't improvise another request
 
@@ -56,8 +60,13 @@ identifiers; `exercises.py CALF`, `exercises.py DECLINE CRUNCH`). No login neede
 uploads: the app's own library and its translated names may differ. An exercise that isn't there →
 say so and offer the closest ones; never pretend one matches.
 
+## What the script doesn't do, but the edit page does
+
+The sport can only be changed in the activity's edit page (`/activities/{id}/edit`, the `Sport` select),
+by filling the form and clicking **Save**. Do it only when the user asks for that activity.
+
 ## What this skill never does
 
-- Delete an activity, or change its visibility, sport or data
+- Delete an activity, or change its visibility, sport or data on its own
 - Give kudos, comment, follow or message
 - Copy the session's cookie or token out of the browser
