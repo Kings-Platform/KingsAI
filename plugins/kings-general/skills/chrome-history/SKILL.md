@@ -20,7 +20,8 @@ the normal sign that the account pass is missing, not that the first one failed.
 The terms are the user's business and nothing else's:
 
 - Never write them in a file this skill, a doc, a commit, a memory or a log can reach. The
-  command's pattern file lives in the user's private layer; a term goes there only through the
+  command's pattern file (`$KINGS_HISTORY_PATTERNS`, by default `$KINGS_HOME/history-clean.txt`)
+  is the only place a term may live, outside any repo; a term goes there only through the
   command's own `--add`, and only when the user wants it kept for next time.
 - In chat, refer to them as "the terms you gave" and report **counts**, never titles, URLs or
   the terms themselves. Skipped false positives are described by kind ("a news article that
@@ -35,8 +36,8 @@ The terms are the user's business and nothing else's:
   neighbouring sites; say once what that includes, and let the user say stop. Skip a match that
   is clearly about something else, and mention the skip.
 
-`kings chrome history-clean` missing (`kings help` doesn't list it) → stop and say so; don't
-edit the Chrome database by hand.
+`kings chrome history-clean` missing (`kings help` doesn't list it) → KingsScript is out of date
+or not installed: say so and stop; don't edit the Chrome database by hand.
 
 ## 2. This computer
 
