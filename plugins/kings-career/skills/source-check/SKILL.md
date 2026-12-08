@@ -84,11 +84,17 @@ leads went to the queue.
 When asked to process the queue, or as a scheduled job:
 
 1. List the queue folder (not `failed/`). A `results.json` there is a run that stopped before
-   recording: record it first (step 4). No lead files → say so in one line and stop.
+   recording: record it first (step 4). No lead files → say so in one line and stop. Otherwise start the
+   progress: `python3 scripts/queue_progress.py start <queue>` (the script is in this skill's folder;
+   it counts the leads and resets `<queue>/.progress.json`, a dot file that is never a lead).
 2. Open the **anchor tab** (above) and launch one `source-validator` per lead, as a `SOURCE` (name,
    `careers_url` or website, `tried` as what the caller already knows), **up to 4 at a time**, each
-   in its own tab; launch the next as one returns.
-3. As each returns, append its entry (§4) to `<queue>/results.json`. A validator that errored or
+   in its own tab; launch the next as one returns. When one starts, run
+   `queue_progress.py begin <queue> "<name>"`.
+3. As each returns, run `queue_progress.py finish <queue> "<name>" <verdict> <what it found>`
+   (verdict: api, page-ok, browser-only, login, not-tech, no-listing, dead or error; what it found:
+   the ATS and the iOS count) — it prints `[n/total] <name> — <verdict>`, the run's log line, and
+   `queue_progress.py status <queue>` shows the numbers at any moment. Then append its entry (§4) to `<queue>/results.json`. A validator that errored or
    wrote nothing leaves no entry and its file gets `attempts` + 1; at 3 attempts the file moves to
    `<queue>/failed/` and the report names it.
 4. Record `results.json` once, at the end (§4: the command and the pull), **with the script of every
