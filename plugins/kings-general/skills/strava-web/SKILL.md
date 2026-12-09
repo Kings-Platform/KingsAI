@@ -12,6 +12,8 @@ agent; this skill prepares its input and judges its answer.
 
 - Claude in Chrome connected, with the user logged in at `www.strava.com`. Logged out → the user
   signs in; never type a password
+- More than one Chrome connected, and the agent answers `LOGGED_OUT` → the session may live in the
+  other one. Ask the user which Chrome to use (or to sign in); never switch browsers on your own
 - Only the user's own activities
 
 ## How to do it
@@ -24,16 +26,18 @@ agent; this skill prepares its input and judges its answer.
 
 Pass `SCRIPT`, the absolute path of `scripts/strava.js` in this skill's folder.
 
-**Before saving:** the user asked for that change, or approved the list. For more than 10
-activities, show a before → after table first, save one, check it, then send the rest in batches of 10.
+**Before saving:** the user asked for that change, or approved the list.
 
 **Old activities:** the script refuses to save one from before 2023 unless the call carries
 `ALLOW_OLD: yes`. Pass it only after the user approved that, knowing the times are recomputed.
 
-**A big batch:** keep the old titles somewhere recoverable (the user's notes or the page's
-`localStorage`) before the first save. Save one, then 10, then the rest, and at the end list
-everything again and compare every field with the plan: only name, description and tags may differ
-(and, for old activities, the recomputed times and elevation).
+**More than 10 activities:**
+
+1. Show a before → after table and get the user's go
+2. Keep the old titles somewhere recoverable (the user's notes or the page's `localStorage`)
+3. Save one and check it, then 10, then the rest: one agent call each
+4. List everything again and compare every field with the plan: only name, description and tags may
+   differ (and, for old activities, the recomputed times and elevation)
 
 **After saving:** `ok: true` means the new values were read back and nothing else changed. Anything
 in `unexpected` is a side effect: stop, tell the user and restore it before going on.
@@ -43,13 +47,18 @@ in `unexpected` is a side effect: stop, tell the user and restore it before goin
 - Saving sends the **whole** activity. The list doesn't return two form fields, `activity[tags][]`
   and `activity[trainer]`; leaving them out erases the tags and the indoor flag. The script fills both
 - `PATCH /activities/{id}` with only the name keeps the indoor flag but **erases the tags**: don't use it
-- Tags come back as numbers and are saved by name. The script knows the confirmed pairs (`Workout`,
-  `Commute`, `WithPet`) and refuses an activity with any other. Four ids are set by Strava itself and
-  never show ticked in the editor: 4 (virtual ride), 5 (run), 6 (ride) and 8 (hike); a save keeps them. To map one, open the activity's inline editor, see which box is
-  ticked, and add the pair to `TAG_NAMES`
+- Tags come back as numbers and are saved by name. Only three pairs are confirmed: `Workout`,
+  `Commute` and `WithPet`. **Use only these**: another name may save but fails the read-back. The
+  script refuses an activity that already has an unknown tag
+- Four ids are set by Strava itself and never show ticked in the editor: 4 (virtual ride), 5 (run),
+  6 (ride) and 8 (hike). A save keeps them
+- To map a new tag, open the activity's inline editor, see which box is ticked, and add the pair to
+  `TAG_NAMES` in the script
 - Saving an **old** activity (roughly before 2023) makes Strava recompute its moving time, elapsed time
   and elevation with the current method: the changes can be large and can't be undone. Warn the user
   and get an explicit go before saving old ones; recent ones come back unchanged
+- A browser call is cut at about 45 s, and an old activity can take 30 s just to be found. The agent
+  starts every job in the background and polls for it
 - These are the site's internal endpoints: they can change without notice. An error → report it,
   don't improvise another request
 
