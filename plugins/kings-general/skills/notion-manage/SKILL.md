@@ -1,6 +1,6 @@
 ---
 name: notion-manage
-description: How to handle Notion pages and databases correctly — creating and editing pages, writing content in the connector's Markdown, setting properties (select, status, relations, dates), adding select options, attaching files, removing pages, and checking that what was written rendered as real blocks. Use before ANY write to Notion, in any workflow (career pipeline, docs, reports), and when the user says "the Notion page is badly formatted", "it shows {color=…} / <synced_block> as text", "fix the page", "create a page in Notion", "update the database". Holds the tested syntax, the API gotchas and a checker script; workflow skills keep only their own page models and point here.
+description: How to handle Notion pages and databases correctly — creating and editing pages, writing content in the connector's Markdown, setting properties (select, status, relations, dates), adding select options, attaching files, removing pages, and checking that what was written rendered as real blocks. Use before ANY write to Notion, in any workflow (pipelines, docs, reports), and when the user says "the Notion page is badly formatted", "it shows {color=…} / <synced_block> as text", "fix the page", "create a page in Notion", "update the database". Holds the tested syntax, the API gotchas and a checker script; workflow skills keep only their own page models and point here.
 ---
 
 # Notion manage

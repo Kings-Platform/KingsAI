@@ -137,11 +137,10 @@ Skills cite a name instead of a path; each value is the index of what the name m
 
 | Name | Path |
 |---|---|
-| `CAREER_PROFILE` | `~/.kings-ai/career/README.md` |
+| `SWIFT_STYLE_GUIDE` | `~/Repos/docs/StyleGuide/README.md` |
 ```
 
-That is the whole route: the skills read the name from the instructions in context. `kings-career`
-also falls back to that default location when nothing maps the name and the file exists.
+That is the whole route: the skills read the name from the instructions in context.
 `install.sh` stays for whoever wants `global.md`; it respects `CLAUDE_CONFIG_DIR`, so the route can
 be tried in a throwaway config too.
 
