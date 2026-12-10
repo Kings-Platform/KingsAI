@@ -1,0 +1,10 @@
+# One label per plugin, named after its release tag suffix.
+core:
+  - changed-files:
+      - any-glob-to-any-file: plugins/kings-core/**
+general:
+  - changed-files:
+      - any-glob-to-any-file: plugins/kings-general/**
+swift:
+  - changed-files:
+      - any-glob-to-any-file: plugins/kings-swift/**

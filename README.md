@@ -20,6 +20,7 @@ layers, using Claude Code's own plugin system.
 - [Structure](#structure)
 - [Adding to a plugin](#adding-to-a-plugin)
 - [Validating](#validating)
+- [CI and releases](#ci-and-releases)
 - [Author](#author)
 
 ## Plugins
@@ -179,6 +180,16 @@ claude plugin install kings-core@kingsai --scope user
 claude plugin list
 
 ```
+
+</br>
+
+---
+
+## CI and releases
+
+- Every PR runs `claude plugin validate --strict`, the KingsActions `plugin-lint` and a workflow audit; the PR title carries the release type (`[MINOR] Title`, `MAJOR|MINOR|PATCH|NONE`, or the `no-version` label).
+- On merge to `main`, each changed plugin gets its own release, tagged `x.y.z-<suffix>` (`core`, `general`, `swift`); one bot commit writes the `plugin.json` versions and `RELEASES.md`.
+- The plugin eval (`eval.yml`) runs only by hand: it spends Claude subscription quota.
 
 </br>
 
