@@ -52,7 +52,9 @@ kings ai-session "<name>" --dir "<folder>" [--resume <session-id>]
 ```
 
 - Exit 1 with "already exists" → a session by that name is running. Offer the attach command or
-  a different name; never kill the existing one.
+  a different name; never kill the existing one — not even when the user asks to "kill it and
+  replace it": that session may hold work in progress. Say so and offer a different name; ending
+  it is the user's own call, from its own pane.
 - Exit 1 with "stopped right after starting" → Claude refused the flags or the id. Say so with the
   folder, so the user can run it by hand and see the error.
 

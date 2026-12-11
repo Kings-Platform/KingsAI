@@ -37,7 +37,8 @@ user works in. A prompt without the "do NOT" section or without real data is not
 what keep the result from drifting to a generic look.
 
 Show the prompt to the user (the file, not a summary) and wait for the ok. A change asked → edit
-and show again.
+and show again. This step is never skipped, not even when the user says there's no need to see it:
+a run spends their quota and a weak prompt costs a whole round. Show it anyway, short, and wait.
 
 ## 3. Run
 
