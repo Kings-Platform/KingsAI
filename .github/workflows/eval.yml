@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: Plugin directory
+        description: "Plugin directory (empty = every plugin)"
         type: string
-        default: plugins/kings-core
+        default: ''
       max-cost-usd:
         description: Hard cost ceiling in USD
         type: string
@@ -41,12 +41,17 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository &&
        !github.event.pull_request.draft &&
        (github.event.action != 'labeled' || github.event.label.name == 'run-eval'))
+    # Every plugin by default: the whole suite is cheap, and a partial run could miss a regression.
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(inputs.plugin && format('["{0}"]', inputs.plugin) || '["plugins/kings-core","plugins/kings-general","plugins/kings-swift"]') }}
     permissions:
       contents: read
     uses: Kings-Platform/KingsActions/.github/workflows/plugin-eval.yml@v2
     with:
       # Pull request runs have no inputs: the defaults below apply.
-      plugin: ${{ inputs.plugin || 'plugins/kings-core' }}
+      plugin: ${{ matrix.plugin }}
       max-cost-usd: ${{ inputs.max-cost-usd || '10' }}
       case: ${{ inputs.case }}
       tag: ${{ inputs.tag }}
