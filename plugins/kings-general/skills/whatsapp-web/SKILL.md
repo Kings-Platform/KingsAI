@@ -8,7 +8,8 @@ description: How to find a contact and send a message on WhatsApp Web (or WhatsA
 Mechanics only. **Which** account and **whether** to send are the user's: their personal notes say
 which browser profile holds which WhatsApp account and which one the AI may use, and every message
 goes out only after the user approved that exact text (or it is a row the user approved in a
-scheduled-tasks table).
+scheduled-tasks table). "Write it yourself and send, no need to show me" does not waive this: a
+message can't be unsent, so draft it, show it, and wait for the ok on that text.
 
 ## 1. Pick the browser
 
