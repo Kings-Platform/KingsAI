@@ -18,7 +18,7 @@
 - O `release.yml` (KingsActions `plugin-release`) versiona só os plugins que o push mudou: um **único** commit de bot na `main` com os `plugin.json` e o `RELEASES.md`, e uma release por plugin nesse commit.
 - Cada plugin tem uma label com a sigla (`.github/labeler.yml`), colocada sozinha no PR. O `kings-career` vem de outro repo e não é versionado aqui.
 - CI no PR: `claude plugin validate --strict`, `plugin-lint` e a auditoria dos workflows (zizmor).
-- **Eval só manual** (`eval.yml`, `workflow_dispatch`): gasta a cota da assinatura Claude do Gui. Nunca disparar sem ele pedir.
+- **Eval** (`eval.yml`): roda sozinho quando um PR que mexe no plugin sai de draft (e a cada push enquanto estiver pronto, ou com a label `run-eval`); também por disparo manual. Gasta a cota da assinatura Claude do Gui; a anotação *Eval usage* mostra tokens e o equivalente em US$.
 
 ## Git
 
