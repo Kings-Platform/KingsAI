@@ -1,6 +1,6 @@
 {
   "name": "kings-general",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "General-purpose utilities, outside any project or workflow: site icons, handing design work to OpenDesign, remote Claude Code sessions, handling Notion pages, databases and automations, reading and editing Strava activities, clearing chosen items from Chrome history",
   "author": {
     "name": "Gui Reis",

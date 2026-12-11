@@ -5,5 +5,5 @@ Current release of each component. Full history: the repository's GitHub Release
 | Name | Version | Date | Release |
 |---|---|---|---|
 | kings-core | 1.0.1-core | 2026-12-10 | [1.0.1-core](https://github.com/Kings-Platform/KingsAI/releases/tag/1.0.1-core) |
-| kings-general | 1.0.1-general | 2026-12-10 | [1.0.1-general](https://github.com/Kings-Platform/KingsAI/releases/tag/1.0.1-general) |
+| kings-general | 1.1.0-general | 2026-12-11 | [1.1.0-general](https://github.com/Kings-Platform/KingsAI/releases/tag/1.1.0-general) |
 | kings-swift | 1.0.1-swift | 2026-12-10 | [1.0.1-swift](https://github.com/Kings-Platform/KingsAI/releases/tag/1.0.1-swift) |
