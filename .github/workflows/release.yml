@@ -13,8 +13,7 @@ on:
         type: string
         default: ''
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   release:
@@ -29,3 +28,5 @@ jobs:
         kings-swift=swift
       release-type: ${{ inputs.release-type }}
       plugins: ${{ inputs.plugins }}
+    secrets:
+      private-names: ${{ secrets.PRIVATE_NAMES }}
