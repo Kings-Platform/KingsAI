@@ -92,6 +92,13 @@ guess another location.
   when asked to analyze, review or list what's missing, the answer is a report and a proposal.
   Local actions (edit a file, write a doc, run a script, `git add`) are fine
 - An approval is for that action, in that context — it never becomes permanent
+- **Authorship follows who wrote the code** (the user's own projects; at an employer, always the
+  user's account):
+  - **100% AI-written** (the user wrote none of it): the **Kings Agent** signs everything — commit
+    author `kings-agent[bot] <368031965+kings-agent[bot]@users.noreply.github.com>`, push and PR
+    with `GH_TOKEN="$(kings agent-token <Owner>)"`
+  - **The user took part**: their name. Mixed work splits by commit — the user's part committed by
+    the user, the AI's part by the Kings Agent
 
 ## Communication
 
