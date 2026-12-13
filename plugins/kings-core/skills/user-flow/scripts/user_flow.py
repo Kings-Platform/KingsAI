@@ -280,6 +280,7 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
     if not nodes:
         errors.append("the flow has no nodes")
     parallel_cells = {m for g in flow.groups.values() if g.get("parallel") for m in g.get("nodes", [])}
+    own_grid = {m: gid for gid, g in flow.groups.items() if g.get("compact") for m in g.get("nodes", [])}
     seen_at: dict = {}
     for nid, n in nodes.items():
         t = n.get("type")
@@ -290,10 +291,11 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
         at = n.get("at")
         if not (isinstance(at, list) and len(at) == 2 and all(isinstance(v, int) for v in at)):
             errors.append(f"node '{nid}': 'at' must be [column, row] with integers")
-        elif tuple(at) in seen_at and not (nid in parallel_cells and seen_at[tuple(at)] in parallel_cells):
-            errors.append(f"node '{nid}': same 'at' as '{seen_at[tuple(at)]}'")
+        elif (tuple(at), own_grid.get(nid)) in seen_at and not (
+                nid in parallel_cells and seen_at[(tuple(at), own_grid.get(nid))] in parallel_cells):
+            errors.append(f"node '{nid}': same 'at' as '{seen_at[(tuple(at), own_grid.get(nid))]}'")
         else:
-            seen_at.setdefault(tuple(at), nid)
+            seen_at.setdefault((tuple(at), own_grid.get(nid)), nid)
         rel = n.get("image")
         if rel and not os.path.exists(flow.image_path(rel)):
             errors.append(f"node '{nid}': image file not found: {rel}")
@@ -880,10 +882,11 @@ def group_block(scene: Scene, g: dict, label_w: dict, extra_gx: dict, extra_gy: 
     xs, xl, xr = place_axis(sg["L"], sg["R"], sg["gx"])
     ys, yt, yb = place_axis(sg["U"], sg["D"], sg["gy"])
     ex = g.get("extra", {})
-    left = xl[0] - GROUP_PAD - ex.get("left", 0)
-    right = xr[-1] + GROUP_PAD + ex.get("right", 0)
-    top = yt[0] - GROUP_PAD - GROUP_TAB - ex.get("up", 0)
-    bottom = yb[-1] + GROUP_PAD + ex.get("down", 0)
+    pad, tab = (GROUP_PAD, GROUP_TAB) if g.get("frame", True) else (0, 0)
+    left = xl[0] - pad - ex.get("left", 0)
+    right = xr[-1] + pad + ex.get("right", 0)
+    top = yt[0] - pad - tab - ex.get("up", 0)
+    bottom = yb[-1] + pad + ex.get("down", 0)
     anchor = scene.by_id[g["anchor"]] if g.get("anchor") in scene.by_id else ms[0]
     ay = ys[sg["ri"][anchor.at[1]]]
     return {"g": g, "ms": ms, "sg": sg, "xs": xs, "ys": ys, "xl": xl, "xr": xr, "yt": yt, "yb": yb, "left": left,
@@ -923,13 +926,13 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
                     gx[k] = max(gx[k], edge_label_w.get(id(e), 0) + 70)
                 if e.get("codes"):
                     gx[k] = max(gx[k], tags_size(len(e["codes"]))[0] + 50)
-    for _ in range(8):   # a block overflows its row freely; a row grows only where the block would touch a node
+    for _ in range(24):   # a block overflows its row freely; a row grows only where the block would touch a node
         cx, lefts, rights = place_axis(L, R, gx)
         cy, tops, bots = place_axis(U, D, gy)
         grown = False
         for b in blocks:
             r = b["anchor"].at[1]
-            x1 = cx[b["c0"]] - b["width"] / 2
+            x1 = cx[b["c0"]] - L[b["c0"]]
             x2 = x1 + b["width"]
             for i in main:
                 ix1 = cx[i.at[0]] - max(i.w / 2 + i.ext["left"], i.hover)
@@ -945,6 +948,14 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
                 elif i.at[1] > r and iy1 - GAP_Y / 2 < bottom:
                     D[r] += bottom - (iy1 - GAP_Y / 2)
                     grown = True
+        ordered = sorted(blocks, key=lambda q: q["anchor"].at[1])
+        for b, b2 in zip(ordered, ordered[1:]):   # blocks never overlap each other
+            r, r2 = b["anchor"].at[1], b2["anchor"].at[1]
+            gap = cy[r2] - b2["up"] - (cy[r] + b["down"])
+            if r2 != r and gap < GAP_Y:
+                U[r2] += GAP_Y - gap
+                grown = True
+                break
         if not grown:
             break
     for i in main:
@@ -956,7 +967,7 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
     scene.gap_keys_y = [(None, k) for k in range(nrow - 1)]
     for b in blocks:
         r = b["anchor"].at[1]
-        x0 = cx[b["c0"]] - b["width"] / 2 - b["left"]
+        x0 = cx[b["c0"]] - L[b["c0"]] - b["left"]
         dy = cy[r] - b["ay"]
         sg = b["sg"]
         for m in b["ms"]:
@@ -1289,6 +1300,8 @@ def route_scene(scene: Scene):
         nr = g.get("note_rect")
         if nr:
             hard.append((nr[0] - 4, nr[1] - 4, nr[2] + 4, nr[3] + 4))
+        if not g.get("frame", True):
+            continue
         gx1, gy1 = g["rect"][0], g["rect"][1]
         hard.append((gx1 - 4, gy1 - GROUP_TAB - 4, gx1 + max(200, tw(g["title"], 19, True) + 40) + 4, gy1 + 2))
     assign_ports(scene)
@@ -1316,7 +1329,7 @@ def route_scene(scene: Scene):
     hi_y = max([r[3] for r in hard] + req_y)
     xs = lane_lines(req_x, scene.gaps_x, [i.cx for i in insts], lo_x, hi_x)
     ys = lane_lines(req_y, scene.gaps_y, [i.cy for i in insts], lo_y, hi_y)
-    groups = [(g["rect"], set(g["members"]) | {g["id"]}) for g in scene.groups]
+    groups = [(g["rect"], set(g["members"]) | {g["id"]}) for g in scene.groups if g.get("frame", True)]
     router = Router(xs, ys, hard, groups)
 
     def owner_of(e):
@@ -1641,8 +1654,9 @@ def compute_group_rects(scene: Scene):
             i = scene.by_id[m]
             x1, y1, x2, y2 = i.rect
             rs.append((min(x1 - i.ext["left"], i.cx - i.hover), y1 - i.ext["up"], max(x2 + i.ext["right"], i.cx + i.hover), y2 + i.ext["down"]))
-        r = (min(q[0] for q in rs) - GROUP_PAD, min(q[1] for q in rs) - GROUP_PAD,
-             max(q[2] for q in rs) + GROUP_PAD, max(q[3] for q in rs) + GROUP_PAD)
+        pad = GROUP_PAD if g.get("frame", True) else 0
+        r = (min(q[0] for q in rs) - pad, min(q[1] for q in rs) - pad,
+             max(q[2] for q in rs) + pad, max(q[3] for q in rs) + pad)
         g["rect"] = r
         g["note_rect"] = None
         if g.get("note_block"):
@@ -1704,7 +1718,7 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
     xs2 = [max(i.rect[2] + i.ext["right"], i.cx + i.hover) for i in insts]
     ys2 = [i.rect[3] + i.ext["down"] for i in insts]
     for g in scene.groups:
-        xs1.append(g["rect"][0]); ys1.append(g["rect"][1] - GROUP_TAB)
+        xs1.append(g["rect"][0]); ys1.append(g["rect"][1] - (GROUP_TAB if g.get("frame", True) else 0))
         xs2.append(g["rect"][2]); ys2.append(g["rect"][3])
         if g.get("note_rect"):
             xs1.append(g["note_rect"][0]); ys1.append(g["note_rect"][1])
@@ -1725,6 +1739,9 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
     ids = {}
     for g in scene.groups:
         x1, y1, x2, y2 = g["rect"]
+        if not g.get("frame", True):
+            ids[g["id"]] = cv.vertex("rounded=0;html=1;fillColor=none;strokeColor=none;", x1, y1, x2 - x1, y2 - y1)
+            continue
         ids[g["id"]] = cv.vertex(f"rounded=1;arcSize=2;html=1;fillColor={C_GROUP};strokeColor={C_GROUP_LINE};strokeWidth=2;",
                                  x1, y1, x2 - x1, y2 - y1)
         gw = max(200, tw(g["title"], 19, True) + 40)
@@ -1745,6 +1762,8 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
             cx, cy, lw, lh = pos
             fill = C_BG
             for g in scene.groups:
+                if not g.get("frame", True):
+                    continue
                 gx1, gy1, gx2, gy2 = g["rect"]
                 if gx1 < cx < gx2 and gy1 < cy < gy2:
                     fill = C_GROUP
@@ -1778,7 +1797,7 @@ def build_flow_scene(flow: Flow, no_screens: bool) -> Scene:
     for gid, g in flow.groups.items():
         gd = {"id": gid, "title": g.get("title", gid), "members": list(g.get("nodes", [])),
               "parallel": bool(g.get("parallel")), "extra": {}, "rect": None,
-              "compact": bool(g.get("compact")), "anchor": g.get("anchor"),
+              "compact": bool(g.get("compact")), "anchor": g.get("anchor"), "frame": g.get("frame", True) is not False,
               "gap_x": g.get("gap_x"), "gap_y": g.get("gap_y")}
         if g.get("note"):
             side = SIDE_KEY.get(g.get("note_at", "below"), "down")

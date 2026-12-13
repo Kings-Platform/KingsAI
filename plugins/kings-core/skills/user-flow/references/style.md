@@ -95,6 +95,16 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
   and the label of the arrow that reaches it names it (`Save or copy`). Give the hub a `hidden` edge to
   each result screen so scenarios can start from the hub, and list the action diamond in the paths
   that go through it.
+- **Two starts.** Two circles, one per starting state, each in front of its own screen, the screens in two
+  rows with one empty row between them. The diamond that joins them sits in that middle row (it ends up
+  exactly centred because the rows are equal), the upper screen enters it at the top and the lower at the
+  bottom (`exit: right`, `entry: top` / `bottom`). One arrow leaves it to the right into the diamond that
+  carries the exits of the flow, placed in the same row and on the column of the splits above and below it,
+  so that each exit is a straight vertical arrow. Keep the notes that name the starts beside the circles.
+- **Lanes with their own widths.** Columns are shared by every row, so a screen in one row widens the
+  diamonds of another. Put each lane (a chain and the error screens under it) in a `compact` group with
+  `"frame": false`, all of them starting on the same column right of the spine, anchored on the row of the
+  spine node that leads to them; the spine (starts, entry diamond, splits) stays in the main grid.
 - **Compact group.** Its members are laid out from the anchor: the box starts at the anchor's column
   and row and grows right and down, so nothing else may sit in the columns it spans. Its single return
   arrow leaves the last merge of the group, by the shortest side. Merges join in a chain, because only

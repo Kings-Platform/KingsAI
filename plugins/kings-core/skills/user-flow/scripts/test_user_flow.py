@@ -966,6 +966,54 @@ class CompactGroupTests(unittest.TestCase):
                 self.assertFalse(uf._hit(r, q))
 
 
+class SeveralBlocksTests(unittest.TestCase):
+    """Two frameless compact groups: each lane has its own column widths, left-aligned and never overlapping."""
+    def data(self):
+        nodes = {"s": {"type": "start", "at": [0, 0]}, "m": {"type": "merge", "at": [1, 1]},
+                 "a1": {"type": "screen", "title": "A1", "at": [2, 0]}, "a2": {"type": "step", "title": "A2", "at": [3, 0]},
+                 "a3": {"type": "end_ok", "title": "A3", "at": [3, 1]},
+                 "b1": {"type": "step", "title": "B1", "at": [2, 2]}, "b2": {"type": "screen", "title": "B2", "at": [3, 2]},
+                 "b3": {"type": "end_ok", "title": "B3", "at": [3, 3]}}
+        edges = [{"from": "s", "to": "m"}, {"from": "m", "to": "a1", "exit": "top", "entry": "left"},
+                 {"from": "m", "to": "b1", "exit": "bottom", "entry": "left"}, {"from": "a1", "to": "a2"},
+                 {"from": "a2", "to": "a3", "exit": "bottom", "entry": "top"}, {"from": "b1", "to": "b2"},
+                 {"from": "b2", "to": "b3", "exit": "bottom", "entry": "top"}]
+        groups = {"ga": {"nodes": ["a1", "a2", "a3"], "compact": True, "frame": False, "anchor": "a1"},
+                  "gb": {"nodes": ["b1", "b2", "b3"], "compact": True, "frame": False, "anchor": "b1"}}
+        return {"title": "t", "nodes": nodes, "edges": edges, "groups": groups, "paths": {}}
+
+    def laid(self, d=None):
+        sc = uf.build_flow_scene(make_flow(d or self.data()), True)
+        sc.layout_fn({}, {})
+        return sc
+
+    def test_members_of_different_groups_may_share_a_cell(self):
+        d = self.data()
+        d["nodes"]["b1"]["at"] = [2, 0]
+        d["groups"]["gb"]["anchor"] = "b1"
+        d["nodes"]["b2"]["at"] = [3, 0]
+        d["nodes"]["b3"]["at"] = [3, 1]
+        self.assertEqual(errors_of(d), [])
+
+    def test_blocks_start_on_the_same_left_edge(self):
+        sc = self.laid()
+        left = lambda ids: min(sc.by_id[k].cx - sc.by_id[k].w / 2 for k in ids)
+        self.assertAlmostEqual(left(("a1", "a2", "a3")), left(("b1", "b2", "b3")))
+
+    def test_blocks_do_not_overlap_vertically(self):
+        sc = self.laid()
+        a = [sc.by_id[k] for k in ("a1", "a2", "a3")]
+        b = [sc.by_id[k] for k in ("b1", "b2", "b3")]
+        self.assertLess(max(i.cy + i.h / 2 for i in a), min(i.cy - i.h / 2 for i in b))
+
+    def test_a_frameless_group_draws_no_box_and_keeps_the_arrows(self):
+        sc = uf.build_flow_scene(make_flow(self.data()), True)
+        xml, _, _ = uf.render_scene(sc, "t")
+        self.assertNotIn(uf.C_GROUP, xml)
+        self.assertNotIn(uf.C_GROUP_TAB, xml)
+        self.assertEqual(xml.count('edge="1"'), 7)
+
+
 class CommandTests(unittest.TestCase):
     def test_draw_without_drawio_writes_the_file_and_says_so(self):
         orig = uf.find_drawio
