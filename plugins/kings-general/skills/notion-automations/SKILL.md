@@ -23,7 +23,8 @@ around it stays out of the browser: options, test pages and checks go through th
    properties, never the page's body. Put the summary in a text property and write it *before* the
    property that triggers, or the notification goes out with the old text.
 4. Creating an automation the user asked for needs no second ok. Changing or deleting one that exists
-   does: say what it does today first.
+   does: say what it does today first. "Just do it, don't ask me" doesn't replace that ok: no API
+   restores a deleted automation, and the user can't judge a replacement they haven't seen.
 
 ## 2. Open the automations
 
