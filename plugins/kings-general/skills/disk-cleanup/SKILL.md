@@ -13,13 +13,17 @@ compare. Nothing is deleted, moved or emptied before the user picks it — not e
 | Permission, report, approval, deletion | This session |
 | Measure and check use, git state and dates | `disk-scanner` agent (Sonnet), read-only |
 
-macOS only. The script is `${CLAUDE_PLUGIN_ROOT}/skills/disk-cleanup/scripts/disk-scan.sh`; the known
-places, with what each one is and how it comes back, are in [places.tsv](scripts/places.tsv).
+macOS only. The measuring is done by `kings disk`, from
+[KingsScript](https://github.com/Kings-Platform/KingsScript/tree/main/Scripts/Mac/Disk), read-only; its
+`places.tsv` lists the known places, with what each one is and how it comes back.
+
+`kings disk access` fails with "command not found" or "Unknown command" → stop and say KingsScript is
+missing or needs an update; don't measure by hand.
 
 ## 1. Permission first, once
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/skills/disk-cleanup/scripts/disk-scan.sh" access
+kings disk access
 ```
 
 It raises no pop-up. **`FULL_DISK_ACCESS yes`** → go to §2.
@@ -37,12 +41,12 @@ editor that runs Claude):
 Say what it grants too: everything that runs inside that app, extensions included, can read Mail,
 Messages and other apps' data. It can be turned off after the cleanup.
 
-The user prefers not to → go on: the script leaves out every place that repeats the pop-up and lists
+The user prefers not to → go on: the scan leaves out every place that repeats the pop-up and lists
 it as not measured. At most Desktop, Documents and Downloads ask, once each; warn them first.
 
 ## 2. Measure
 
-One `disk-scanner` call with `SCRIPT` (the resolved path), `SKIP` (folders the user's instructions or
+One `disk-scanner` call with `SKIP` (folders the user's instructions or
 notes keep off limits: credentials, production data) and `NOTES` (what the user said they need or
 don't). One call means one command to approve.
 
@@ -66,7 +70,7 @@ it is a cache.
 
 ## 4. Delete what was picked
 
-1. Run `disk-scan.sh check <path> …` with every picked path in one call. `IN USE` (ask
+1. Run `kings disk check <path> …` with every picked path in one call. `IN USE` (ask
    the user to quit the app), `CHANGED TODAY` on anything but a cache, a repository with unsaved work or a `real path` that isn't the expected one → leave that item out
    and say why.
 2. `df -h /System/Volumes/Data`.
