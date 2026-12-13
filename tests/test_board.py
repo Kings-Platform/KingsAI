@@ -1,0 +1,371 @@
+import importlib.util
+import io
+import json
+import pathlib
+import re
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+SCRIPT = (
+    pathlib.Path(__file__).resolve().parents[1]
+    / "plugins/kings-workspace/skills/board/scripts/board.py"
+)
+spec = importlib.util.spec_from_file_location("board", SCRIPT)
+board = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(board)
+
+PROFILE = {
+    "tool": "notion-ntn",
+    "epic": {
+        "source": "EPICS", "id_property": "ID", "id_prefix": "FT", "required": ["title", "project", "summary"],
+        "properties": {
+            "title": {"name": "Name", "type": "title"},
+            "status": {"name": "Status", "type": "status", "default": "Backlog",
+                       "values": ["Backlog", "Doing", "Done", "Dropped"]},
+            "project": {"name": "Project", "type": "relation"},
+            "summary": {"name": "Goal", "type": "rich_text"},
+        },
+    },
+    "item": {
+        "source": "ITEMS", "id_property": "ID", "id_prefix": "KTK", "required": ["title", "type", "project", "summary"],
+        "properties": {
+            "title": {"name": "Name", "type": "title"},
+            "type": {"name": "Type", "type": "select", "values": ["Task", "Bug"]},
+            "status": {"name": "Status", "type": "status", "default": "Backlog",
+                       "values": ["Backlog", "Doing", "Review", "Done", "Dropped"]},
+            "stage": {"name": "Stage", "type": "rich_text"},
+            "epic": {"name": "Epic", "type": "relation"},
+            "project": {"name": "Project", "type": "relation"},
+            "parent": {"name": "Parent", "type": "relation"},
+            "blocked": {"name": "Blocked", "type": "checkbox"},
+            "blocked_reason": {"name": "Reason", "type": "rich_text"},
+            "pr": {"name": "PR", "type": "url"},
+            "summary": {"name": "Summary", "type": "rich_text"},
+        },
+    },
+    "status_map": {"done": ["Done"], "in progress": ["Doing", "Review"], "to do": ["Backlog"],
+                   "skipped": ["Dropped"]},
+    "flow": {"heading": "Flow", "language": "mermaid"},
+}
+
+
+def text(value):
+    return [{"plain_text": value}] if value else []
+
+
+def item_page(number, title, status="Backlog", epic=None, stage=""):
+    return {"id": f"item-{number}", "url": f"https://n/{number}", "properties": {
+        "ID": {"unique_id": {"prefix": "KTK", "number": number}},
+        "Name": {"title": text(title)}, "Type": {"select": {"name": "Task"}},
+        "Status": {"status": {"name": status}}, "Stage": {"rich_text": text(stage)},
+        "Epic": {"relation": [{"id": epic}] if epic else []}, "Project": {"relation": []},
+        "Parent": {"relation": []}, "Blocked": {"checkbox": False}, "Reason": {"rich_text": []},
+        "PR": {"url": None}, "Summary": {"rich_text": []}}}
+
+
+def epic_page(number, title, status="Backlog"):
+    return {"id": f"epic-{number}", "url": f"https://n/e{number}", "properties": {
+        "ID": {"unique_id": {"prefix": "FT", "number": number}}, "Name": {"title": text(title)},
+        "Status": {"status": {"name": status}}, "Project": {"relation": []}, "Goal": {"rich_text": []}}}
+
+
+class Fake:
+    """Stands in for ntn(): answers queries from `tables` and records every call."""
+
+    def __init__(self, tables=None, blocks=None):
+        self.tables, self.blocks, self.calls = tables or {}, blocks or [], []
+
+    def __call__(self, path, body=None, method=None):
+        self.calls.append((method or ("POST" if body is not None else "GET"), path, body))
+        query = re.fullmatch(r"/v1/data_sources/(\w+)/query", path)
+        if query:
+            return {"results": self.select(query[1], body.get("filter")), "has_more": False}
+        if path == "/v1/pages":
+            return {"id": "new", "url": "https://n/new", "properties": {
+                "ID": {"unique_id": {"prefix": "KTK", "number": 99}}}}
+        if path.startswith("/v1/pages/"):
+            page = json.loads(json.dumps(next(p for t in self.tables.values() for p in t if p["id"] == path.split("/")[-1])))
+            for name, value in body["properties"].items():
+                kind = next(iter(value))
+                if kind in ("rich_text", "title"):
+                    page["properties"][name] = {kind: [{"plain_text": "".join(c["text"]["content"] for c in value[kind])}]}
+                else:
+                    page["properties"][name] = value
+            return page
+        if path.startswith("/v1/blocks/") and "/children" in path and method != "PATCH":
+            return {"results": self.blocks, "has_more": False}
+        return {"results": [{"id": "created"}]}
+
+    def select(self, source, where):
+        pages = self.tables.get(source, [])
+        return [p for p in pages if self.matches(p, where)]
+
+    def matches(self, page, where):
+        if not where:
+            return True
+        if "and" in where:
+            return all(self.matches(page, w) for w in where["and"])
+        name = where["property"]
+        if "unique_id" in where:
+            return page["properties"][name]["unique_id"]["number"] == where["unique_id"]["equals"]
+        if "title" in where:
+            joined = "".join(t["plain_text"] for t in page["properties"][name]["title"])
+            return joined == where["title"]["equals"] if "equals" in where["title"] else where["title"]["contains"] in joined
+        if "relation" in where:
+            return where["relation"]["contains"] in [r["id"] for r in page["properties"][name]["relation"]]
+        return True
+
+    def writes(self):
+        return [c for c in self.calls if c[0] in ("POST", "PATCH", "DELETE") and "/query" not in c[1]]
+
+
+def run(fake, *argv, profile=PROFILE):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+        json.dump(profile, handle)
+    out = io.StringIO()
+    with mock.patch.object(board, "ntn", fake), redirect_stdout(out):
+        code = board.main(["--profile", handle.name, *argv])
+    return code, out.getvalue()
+
+
+def write_json(data):
+    handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+    json.dump(data, handle)
+    handle.close()
+    return handle.name
+
+
+ITEM = {"title": "New thing", "type": "Task", "summary": "s", "project": "proj-1", "epic": "FT-1", "stage": "s3"}
+
+
+class ProfileTests(unittest.TestCase):
+    def test_unknown_tool_fails_clearly(self):
+        code, out = run(Fake(), "find", profile={**PROFILE, "tool": "jira"})
+        self.assertEqual(code, 1)
+        self.assertIn("'jira' is not implemented", out)
+        self.assertTrue(out.rstrip().endswith("STATUS: ERROR"))
+
+    def test_missing_profile(self):
+        with mock.patch.dict("os.environ", {}, clear=True), redirect_stdout(io.StringIO()) as out:
+            code = board.main(["find"])
+        self.assertEqual(code, 1)
+        self.assertIn("no board profile", out.getvalue())
+
+
+class StatusTests(unittest.TestCase):
+    def test_status_map(self):
+        self.assertEqual(board.status_class(PROFILE, "Review"), "in progress")
+        self.assertEqual(board.status_class(PROFILE, "Dropped"), "skipped")
+        self.assertTrue(board.is_open(PROFILE, "Backlog"))
+        self.assertFalse(board.is_open(PROFILE, "Done"))
+
+    def test_unmapped_status_raises(self):
+        with self.assertRaises(board.BoardError):
+            board.status_class(PROFILE, "Mystery")
+
+
+class CreateTests(unittest.TestCase):
+    def tables(self, *items):
+        return {"EPICS": [epic_page(1, "Epic one")], "ITEMS": list(items)}
+
+    def test_check_rejects_bad_values_without_writing(self):
+        fake = Fake(self.tables())
+        bad = {"title": "x", "type": "Nope", "status": "Mystery", "wat": 1}
+        code, out = run(fake, "item", write_json(bad), "--check")
+        self.assertEqual(code, 1)
+        for part in ("missing 'summary'", "missing 'project'", "unknown field 'wat'", "type: 'Nope'", "status: 'Mystery'"):
+            self.assertIn(part, out)
+        self.assertEqual(fake.writes(), [])
+
+    def test_check_ok_writes_nothing(self):
+        fake = Fake(self.tables())
+        code, out = run(fake, "item", write_json(ITEM), "--check")
+        self.assertEqual(code, 0)
+        self.assertEqual(fake.writes(), [])
+
+    def test_item_payload(self):
+        fake = Fake(self.tables())
+        code, out = run(fake, "item", write_json(ITEM))
+        self.assertEqual(code, 0, out)
+        self.assertIn("+  KTK-99 | New thing", out)
+        _, _, body = next(c for c in fake.calls if c[1] == "/v1/pages")
+        self.assertEqual(body["parent"], {"type": "data_source_id", "data_source_id": "ITEMS"})
+        props = body["properties"]
+        self.assertEqual(props["Epic"], {"relation": [{"id": "epic-1"}]})
+        self.assertEqual(props["Project"], {"relation": [{"id": "proj-1"}]})
+        self.assertEqual(props["Status"], {"status": {"name": "Backlog"}})
+        self.assertEqual(props["Type"], {"select": {"name": "Task"}})
+        self.assertEqual(props["Stage"]["rich_text"][0]["text"]["content"], "s3")
+
+    def test_open_duplicate_under_same_epic_is_refused(self):
+        fake = Fake(self.tables(item_page(5, "New thing", "Doing", epic="epic-1")))
+        code, out = run(fake, "item", write_json(ITEM))
+        self.assertEqual(code, 1)
+        self.assertIn("already exists, open: KTK-5", out)
+        self.assertEqual(fake.writes(), [])
+
+    def test_closed_or_other_epic_duplicate_is_allowed(self):
+        fake = Fake(self.tables(item_page(5, "New thing", "Done", epic="epic-1"),
+                                item_page(6, "New thing", "Doing", epic="epic-2"),
+                                item_page(7, "New thing extra", "Doing", epic="epic-1")))
+        code, out = run(fake, "item", write_json(ITEM))
+        self.assertEqual(code, 0, out)
+
+    def test_body_callout_and_plain_fallback(self):
+        blocks = board.body_blocks("> [!🎯 blue]\n> **Why:** because\n\nplain line\n", module=False)
+        self.assertEqual(blocks[0]["type"], "callout")
+        self.assertEqual(blocks[0]["callout"]["color"], "blue_background")
+        self.assertEqual(blocks[0]["callout"]["icon"]["emoji"], "🎯")
+        self.assertEqual(blocks[1]["type"], "paragraph")
+
+    def test_epic_payload(self):
+        fake = Fake(self.tables())
+        data = {"title": "Big", "project": "proj-1", "summary": "goal"}
+        code, out = run(fake, "epic", write_json(data))
+        self.assertEqual(code, 0, out)
+        _, _, body = next(c for c in fake.calls if c[1] == "/v1/pages")
+        self.assertEqual(body["parent"]["data_source_id"], "EPICS")
+        self.assertEqual(body["properties"]["Goal"]["rich_text"][0]["text"]["content"], "goal")
+
+
+class SetTests(unittest.TestCase):
+    def fake(self):
+        return Fake({"ITEMS": [item_page(7, "Thing", "Backlog"), item_page(8, "Other")],
+                     "EPICS": [epic_page(1, "Epic one")]})
+
+    def test_set_payload(self):
+        fake = self.fake()
+        code, out = run(fake, "set", "KTK-7", "status=Review", "pr=https://x/1", "blocked=true",
+                        "blocked_reason=why", "parent=KTK-8")
+        self.assertEqual(code, 0, out)
+        _, path, body = next(c for c in fake.calls if c[0] == "PATCH")
+        self.assertEqual(path, "/v1/pages/item-7")
+        self.assertEqual(body["properties"], {
+            "Status": {"status": {"name": "Review"}}, "PR": {"url": "https://x/1"},
+            "Blocked": {"checkbox": True}, "Reason": {"rich_text": [{"type": "text", "text": {"content": "why"}}]},
+            "Parent": {"relation": [{"id": "item-8"}]}})
+        self.assertTrue(out.startswith("~  KTK-7 | Thing"))
+
+    def test_unchanged_is_skipped(self):
+        fake = self.fake()
+        code, out = run(fake, "set", "KTK-7", "status=Backlog")
+        self.assertIn("=  KTK-7 | Thing | no change", out)
+        self.assertEqual(fake.writes(), [])
+
+    def test_invalid_status_and_field(self):
+        fake = self.fake()
+        self.assertIn("status: 'Mystery'", run(fake, "set", "KTK-7", "status=Mystery")[1])
+        self.assertIn("accept only", run(fake, "set", "KTK-7", "title=x")[1])
+        self.assertEqual(fake.writes(), [])
+
+    def test_epic_status_by_prefix(self):
+        fake = self.fake()
+        code, out = run(fake, "set", "FT-1", "status=Dropped")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(next(c for c in fake.calls if c[0] == "PATCH")[1], "/v1/pages/epic-1")
+
+    def test_wrong_prefix_or_missing(self):
+        self.assertEqual(run(self.fake(), "set", "ZZZ-1", "status=Done")[0], 1)
+        self.assertEqual(run(self.fake(), "set", "KTK-404", "status=Done")[0], 1)
+
+
+class FlowTests(unittest.TestCase):
+    LAYOUT = {"stages": [{"id": "s3", "label": "3 Prototype"}, {"id": "s6", "label": "6 Build"}],
+              "edges": [{"from": "s3", "to": "s6"}]}
+
+    def tables(self):
+        return {"EPICS": [epic_page(1, "Epic one")],
+                "ITEMS": [item_page(1, "a", "Done", "epic-1", "s3"), item_page(2, "b", "Doing", "epic-1", "6 Build"),
+                          item_page(3, "c", "Backlog", "epic-2", "s3")]}
+
+    def heading(self, text_):
+        return {"id": "h", "type": "heading_2", "heading_2": {"rich_text": text(text_)}}
+
+    def code(self, content):
+        return {"id": "c", "type": "code", "code": {"language": "mermaid", "rich_text": text(content)}}
+
+    def test_replaces_only_the_code_block(self):
+        fake = Fake(self.tables(), [self.heading("Intro"), self.heading("Flow"), self.code("old"),
+                                    {"id": "p", "type": "paragraph", "paragraph": {"rich_text": text("keep")}}])
+        code, out = run(fake, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        self.assertEqual(code, 0, out)
+        writes = fake.writes()
+        self.assertEqual(len(writes), 1)
+        method, path, body = writes[0]
+        self.assertEqual((method, path), ("PATCH", "/v1/blocks/c"))
+        mermaid = body["code"]["rich_text"][0]["text"]["content"]
+        self.assertIn('s3["3 Prototype<br/>KTK-1"]', mermaid)
+        self.assertIn('s6["6 Build<br/>KTK-2"]', mermaid)
+        self.assertIn("class s3 done", mermaid)
+        self.assertIn("class s6 doing", mermaid)
+        self.assertNotIn("KTK-3", mermaid)
+        self.assertEqual(body["code"]["language"], "mermaid")
+
+    def test_identical_block_is_left_alone(self):
+        fake = Fake(self.tables())
+        run(fake, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        mermaid = fake.writes()[-1][2]["children"][1]["code"]["rich_text"][0]["text"]["content"]
+        again = Fake(self.tables(), [self.heading("Flow"), self.code(mermaid)])
+        code, out = run(again, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        self.assertEqual(again.writes(), [])
+        self.assertIn("=  FT-1", out)
+
+    def test_missing_heading_is_appended_with_block(self):
+        fake = Fake(self.tables(), [self.heading("Other")])
+        code, out = run(fake, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        self.assertEqual(code, 0, out)
+        (method, path, body), = fake.writes()
+        self.assertEqual((method, path), ("PATCH", "/v1/blocks/epic-1/children"))
+        self.assertEqual([b["type"] for b in body["children"]], ["heading_2", "code"])
+        self.assertNotIn("position", body)
+
+    def test_heading_without_code_inserts_after_heading(self):
+        fake = Fake(self.tables(), [self.heading("Flow")])
+        run(fake, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        (_, _, body), = fake.writes()
+        self.assertEqual(body["position"], {"type": "after_block", "after_block": {"id": "h"}})
+
+    def test_item_with_unknown_stage_is_reported(self):
+        tables = self.tables()
+        tables["ITEMS"].append(item_page(4, "d", "Backlog", "epic-1", "nowhere"))
+        code, out = run(Fake(tables), "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        self.assertIn("!  KTK-4 | stage 'nowhere'", out)
+
+    def test_all_dropped_stage_is_skipped(self):
+        tables = self.tables()
+        tables["ITEMS"] = [item_page(1, "a", "Dropped", "epic-1", "s3"), item_page(2, "b", "Doing", "epic-1", "s6")]
+        fake = Fake(tables, [self.heading("Flow"), self.code("old")])
+        run(fake, "flow", "FT-1", "--stages", write_json(self.LAYOUT))
+        self.assertIn("class s3 skipped", fake.writes()[0][2]["code"]["rich_text"][0]["text"]["content"])
+
+
+class CloseCheckTests(unittest.TestCase):
+    def test_lists_open_children(self):
+        tables = {"EPICS": [epic_page(1, "Epic one")],
+                  "ITEMS": [item_page(1, "a", "Done", "epic-1"), item_page(2, "b", "Review", "epic-1"),
+                            item_page(3, "c", "Dropped", "epic-1")]}
+        fake = Fake(tables)
+        code, out = run(fake, "close-check", "FT-1")
+        self.assertIn("!  KTK-2 | Review | b", out)
+        self.assertIn("1 of 3 children not done or skipped", out)
+        self.assertEqual(fake.writes(), [])
+
+    def test_all_closed(self):
+        tables = {"EPICS": [epic_page(1, "Epic one")], "ITEMS": [item_page(1, "a", "Done", "epic-1")]}
+        code, out = run(Fake(tables), "close-check", "FT-1")
+        self.assertIn("waits for the user's confirmation", out)
+
+
+class FindTests(unittest.TestCase):
+    def test_find_open_in_epic(self):
+        tables = {"EPICS": [epic_page(1, "Epic one")],
+                  "ITEMS": [item_page(1, "a", "Done", "epic-1", "s3"), item_page(2, "b", "Doing", "epic-1", "s6")]}
+        code, out = run(Fake(tables), "find", "--epic", "FT-1", "--open")
+        self.assertIn("KTK-2 | Doing | s6 | b", out)
+        self.assertNotIn("KTK-1", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
