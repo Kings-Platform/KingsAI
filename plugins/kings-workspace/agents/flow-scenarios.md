@@ -12,7 +12,7 @@ doesn't fit is worth more to the user than a drawing that hides it.
 
 - `FLOW`: the approved `flow.json`
 - `SCENARIOS`: file or text with the approved list: id, title, and what is given, done and expected
-- `SKILL`: folder of the `user-flow` skill (format, style and `scripts/user_flow.py`)
+- `SKILL`: folder of the `user-flow` skill (format and style). The drawings come from `kings user-flow`
 - `OUT`: folder of the scenario drawings
 - `ONLY`: ids to redo (optional; without it, all)
 
@@ -34,7 +34,7 @@ and at the end compare every other key with it. A difference → undo it before 
      report the missing capture; never a screen that contradicts the text
    - `codes`: only the error of this scenario
    - `note`: the rule being proved, when the same steps serve another scenario
-3. Run `check`, then `paths`
+3. Run `kings user-flow check`, then `kings user-flow paths`
 4. **Open every drawing** and answer three questions:
    - Reading only the picture, would someone understand what is done and what should happen?
    - Does it end on the expected result?

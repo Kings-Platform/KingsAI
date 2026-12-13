@@ -1,7 +1,7 @@
 # Flow file format
 
 One JSON file describes a flow. Everything else (the drawing, the checks, the scenario images, the
-screen list) is generated from it by `scripts/user_flow.py`.
+screen list) is generated from it by `kings user-flow`.
 
 ```json
 {
@@ -38,7 +38,7 @@ screen list) is generated from it by `scripts/user_flow.py`.
 }
 ```
 
-A small complete flow (no images) is in `examples/sign-in/flow.json`.
+A small complete flow (no images) is in [KingsScript](https://github.com/Kings-Platform/KingsScript/blob/main/Scripts/Design/UserFlow/examples/sign-in/flow.json).
 
 ## Top level
 
@@ -180,10 +180,10 @@ A group may also have a `note` and `note_at`, like a node.
 ## Commands
 
 ```
-user_flow.py check   flow.json
-user_flow.py draw    flow.json --out DIR [--no-screens]
-user_flow.py paths   flow.json --out DIR [--only ID,ID] [--no-screens]
-user_flow.py screens flow.json
+kings user-flow check   flow.json
+kings user-flow draw    flow.json --out DIR [--no-screens]
+kings user-flow paths   flow.json --out DIR [--only ID,ID] [--no-screens]
+kings user-flow screens flow.json
 ```
 
 `check` exits 1 on errors (unknown references, a step that cannot be reached from a start, a step

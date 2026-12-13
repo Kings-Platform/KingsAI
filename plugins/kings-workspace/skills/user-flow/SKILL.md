@@ -17,17 +17,20 @@ A change in the feature is a change in the file, then everything is drawn again.
 | Dead ends, uncovered paths | `check` | Before showing anything |
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/user-flow/scripts/user_flow.py" <command> flow.json --out <folder>
+kings user-flow <command> flow.json --out <folder>
 ```
 
 `check` and `screens` take no `--out`.
 The PNG export is retried once on failure (the desktop app can fail once and work on the next call).
 
 > [!IMPORTANT]
-> **Needs the [draw.io desktop app](https://github.com/jgraph/drawio-desktop/releases)** to export the
-> images (macOS: `brew install --cask drawio`), and Python 3.10+. Look for it before starting
-> (`/Applications/draw.io.app`, or `drawio` on the PATH). Missing → tell the user at once and offer the
-> install; without it only the editable `.drawio` files come out, with no image to look at.
+> Before starting, check both tools and tell the user at once what is missing:
+>
+> - **`kings user-flow version`** must print `1` or more. The command lives in
+>   [KingsScript](https://github.com/Kings-Platform/KingsScript): not found → install it or update the clone
+> - **The [draw.io desktop app](https://github.com/jgraph/drawio-desktop/releases)** exports the images (macOS:
+>   `brew install --cask drawio`). Without it only the editable `.drawio` files come out, with no image to
+>   look at
 
 ## 1. Start from the problem, not from the screen
 
@@ -44,7 +47,7 @@ defined is a **question for the user**, all of them at once, never an invented s
 ## 2. Write the flow file
 
 Format: [`references/flow-format.md`](references/flow-format.md). Example:
-[`examples/sign-in/flow.json`](examples/sign-in/flow.json). Text in the user's language.
+[sign in](https://github.com/Kings-Platform/KingsScript/blob/main/Scripts/Design/UserFlow/examples/sign-in/flow.json). Text in the user's language.
 
 - The happy path is one row, left to right. Errors above, exits and side actions below
 - After a failure, ask **what was on screen**: an empty screen and a screen with data are two paths
