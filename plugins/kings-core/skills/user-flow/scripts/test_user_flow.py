@@ -1017,5 +1017,27 @@ class CommandTests(unittest.TestCase):
         self.assertLess(w * scale * h * scale, 30_000_000)
 
 
+class ExportRetryTests(unittest.TestCase):
+    def run_export(self, results):
+        calls = []
+        orig_once, orig_find = uf._export_once, uf.find_drawio
+        uf._export_once = lambda *a: calls.append(a) or results[len(calls) - 1]
+        uf.find_drawio = lambda: "/bin/true"
+        try:
+            ok = uf.export_png("a.drawio", "a.png", 100, 100)
+        finally:
+            uf._export_once, uf.find_drawio = orig_once, orig_find
+        return ok, len(calls)
+
+    def test_one_failure_is_retried_once(self):
+        self.assertEqual(self.run_export([False, True]), (True, 2))
+
+    def test_success_is_not_repeated(self):
+        self.assertEqual(self.run_export([True]), (True, 1))
+
+    def test_two_failures_give_up(self):
+        self.assertEqual(self.run_export([False, False]), (False, 2))
+
+
 if __name__ == "__main__":
     unittest.main()

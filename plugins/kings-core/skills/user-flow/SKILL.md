@@ -21,6 +21,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/user-flow/scripts/user_flow.py" <command> 
 ```
 
 `check` and `screens` take no `--out`.
+The PNG export is retried once on failure (the desktop app can fail once and work on the next call).
 
 > [!IMPORTANT]
 > **Needs the [draw.io desktop app](https://github.com/jgraph/drawio-desktop/releases)** to export the
@@ -64,7 +65,9 @@ Format: [`references/flow-format.md`](references/flow-format.md). Example:
 Run `check` and fix every error. Draw, then **open the image** and follow each path with your eyes.
 An arrow crossing a node, a label on the wrong line, a path that can't be followed → change `at`,
 `via`, `exit` or `entry` in the file. The style is fixed
-([`references/style.md`](references/style.md)): don't restyle one flow.
+([`references/style.md`](references/style.md)): don't restyle one flow. Before placing nodes read its
+"Layout recipes": column widths, error exits, hubs, compact groups and returns decide most of what
+looks wrong.
 
 Show the user the flow and wait for their ok before writing scenarios from it.
 

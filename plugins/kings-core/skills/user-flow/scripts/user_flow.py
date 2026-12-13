@@ -1876,11 +1876,16 @@ def find_drawio() -> str | None:
 
 
 def export_png(drawio: str, png: str, w: int, hh: int) -> bool:
+    """The desktop app sometimes fails once and works on the next call, so one failure is retried."""
     exe = find_drawio()
     if not exe:
         return False
     scale = min(2.0, math.sqrt(MAX_PIXELS / max(1, w * hh)))
     scale = math.floor(scale * 100) / 100
+    return _export_once(exe, drawio, png, scale) or _export_once(exe, drawio, png, scale)
+
+
+def _export_once(exe: str, drawio: str, png: str, scale: float) -> bool:
     if os.path.exists(png):
         os.remove(png)
     cmd = [exe, "-x", "-f", "png", "-s", str(scale), "-b", "10", "-o", png, drawio]

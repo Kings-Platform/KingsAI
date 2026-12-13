@@ -74,6 +74,38 @@ replacing it later moves nothing.
   and the return goes by the shortest side, not over the whole canvas.
 - Text is at least 16 px on the canvas, with accents.
 
+## Layout recipes
+
+Rules the router cannot guess; each one fixes a drawing that came out wrong.
+
+- **Columns are as wide as their widest item.** A screen or dialog in a column that also holds a diamond
+  or a card makes the whole column screen-wide, and the canvas grows (a flow came out 3.8:1). Put error
+  screens and side outcomes in columns that already hold a screen (above or below one), and keep
+  diamonds, merges and cards in columns of their own. Target width at most about 3.3 times the height.
+- **Error above, result below.** A red exit that goes to a screen far away: `exit: top`, `entry: left`
+  or `right` (the line goes up, then sideways). A "No" that goes to a screen in a later column:
+  `exit: bottom`, `entry: left`. With several such exits in a row of diamonds, the nearest diamond goes
+  to the nearest row, so the lines never cross.
+- **Text beside a diamond.** `question_at` is the side opposite to the arrow that leaves that side
+  (question above when an exit goes down). A label sits next to where its arrow starts.
+- **Variants of one state** (several reasons for the same blocked screen): one screen with the reasons
+  in a `note`, and `images` in each scenario to show the variant. Not one screen per reason.
+- **Hub with many actions.** The result screen's hub sends one arrow, labelled (`Use the result`), to an
+  action diamond with at most three exits; a fourth action is nested in a split diamond of the group
+  and the label of the arrow that reaches it names it (`Save or copy`). Give the hub a `hidden` edge to
+  each result screen so scenarios can start from the hub, and list the action diamond in the paths
+  that go through it.
+- **Compact group.** Its members are laid out from the anchor: the box starts at the anchor's column
+  and row and grows right and down, so nothing else may sit in the columns it spans. Its single return
+  arrow leaves the last merge of the group, by the shortest side. Merges join in a chain, because only
+  two arrows may arrive at one node.
+- **Returns and searches again.** A return card ends the drawing of its branch; give it a `hidden`
+  edge to the screen it points to. A `hidden` edge (labelled) also covers "the user acts again from
+  this screen" without adding a loop to the picture. A retry that goes back to a merge leaves the
+  screen on its left and enters the merge from the top.
+- **Codes.** Tags of an arrow sit above its first horizontal run; a path's `codes` apply to every
+  appearance of the node, so two failures with different codes need two scenarios.
+
 ## Scenario images
 
 - The steps of one path in a straight line from left to right, wrapping into rows after about five
