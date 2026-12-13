@@ -14,10 +14,11 @@ screen list) is generated from it by `scripts/user_flow.py`.
                "shows": ["Email field", "Password field", "Sign in button"]},
     "api":    {"type": "backend", "title": "Check credentials", "text": "POST /sessions", "at": [3, 1],
                "note": "Five wrong passwords in a row lock the account."},
-    "ok":     {"type": "decision", "label": "OK?", "codes": ["AUTH01"], "at": [4, 1]},
+    "ok":     {"type": "decision", "label": "OK?", "at": [4, 1]},
     "home":   {"type": "screen", "title": "Home", "image": "screens/home.png", "at": [5, 1]},
     "done":   {"type": "end_ok", "title": "End of flow", "text": "The user is signed in", "at": [6, 1]},
-    "wrong":  {"type": "dialog", "title": "Wrong password", "shows": ["Button: OK"], "at": [4, 0]}
+    "wrong":  {"type": "dialog", "title": "Wrong password", "shows": ["Button: OK"], "codes": ["AUTH01"],
+               "at": [4, 0]}
   },
   "edges": [
     {"from": "start", "to": "retry"},
@@ -32,8 +33,7 @@ screen list) is generated from it by `scripts/user_flow.py`.
   "groups": {},
   "paths": {
     "S-1": {"title": "Valid credentials sign the user in", "steps": ["start", "signin", "api", "ok", "home", "done"]},
-    "S-2": {"title": "Wrong password allows a retry", "steps": ["signin", "api", "ok", "wrong", "signin"],
-            "codes": {"ok": ["AUTH01"]}}
+    "S-2": {"title": "Wrong password allows a retry", "steps": ["signin", "api", "ok", "wrong", "signin"]}
   }
 }
 ```
@@ -50,6 +50,7 @@ A small complete flow (no images) is in `examples/sign-in/flow.json`.
 | `edges` | List of arrows. |
 | `groups` | Object keyed by group id (optional). |
 | `paths` | Object keyed by scenario id (optional, but `check` reports every edge no scenario walks). |
+| `gap_x`, `gap_y` | Optional space in px between columns and rows (default 120). Lower `gap_x` to make a wide flow more compact; lanes need about 90 at least. |
 | `col_gaps`, `row_gaps` | Optional `{"9": 300}`: minimum space in px after that column or row. Corridors already widen by themselves when arrows need lanes; use this only for room the engine can't know about. |
 
 ## Nodes
@@ -78,7 +79,7 @@ Fields (all optional except `type` and `at`):
 | `text` | Second line of a card. |
 | `shows` | List of what a screen or dialog contains. Drawn as bullets in the placeholder and listed by `screens`. |
 | `image` | PNG path relative to the JSON. Without it, or with `--no-screens`, a placeholder with the same size is drawn. |
-| `codes` | Error codes, drawn as small purple tags. In scenario images they appear only when the scenario takes a `fail` edge out of the node. |
+| `codes` | Error codes, drawn as small purple tags beside the node. Put them on the **screen or dialog that shows the error**, not on the decision that detects it: several codes can lead to the same screen. In scenario images a screen shows its codes whenever the scenario reaches it, and the path's `codes` choose which ones. On a decision (other node types) the tags appear only when the scenario takes a `fail` arrow out of it. |
 | `codes_at` | Where the tags go: `below` (default), `above`, `left`, `right`. Keep the side free of arrows. |
 | `question` | Text beside a decision, the question the user or the system answers. |
 | `question_at` | `above` (default), `below`, `left`, `right`. |
@@ -96,6 +97,16 @@ Fields (all optional except `type` and `at`):
 | `kind` | `normal` (grey), `ok` (green), `fail` (red), `special` (purple), `restart` (grey, dashed: goes back to the start from outside the flow). Without `kind`, the arrows of a decision whose label is a plain yes (`Yes`, `Sim`) or no (`No`, `Não`) are green and red. A `kind` you write always wins. |
 | `via` | Points `[column, row]` the line must pass through. Fractions are allowed: `[9, 2.5]` is the corridor between rows 2 and 3, `[14.5, 2]` the corridor right of column 14. |
 | `hidden` | `true`: the edge exists for scenarios and checks but is not drawn. Use it for "back on the same screen" returns that would only add a loop to the picture. |
+
+### Gathering and splitting
+
+Arrows that end at the same node meet first in a small `merge` diamond, a chain of them when they come
+from different places, so that **at most two arrows arrive** at any node. In the same way a node with
+many exits sends **at most three** arrows out: each area's exits start from a small merge diamond that
+the node feeds with one arrow (a hub that leads to "Save" and "Copy" through one diamond, to "Start over"
+and "Clear" through another, and straight to the end). `check` prints a warning, not an error, naming
+any node that has more than two arrows arriving or more than three leaving (drawn arrows only; `hidden`
+ones don't count).
 
 Without `via` the router finds an orthogonal path around the nodes, keeping crossings and bends to a
 minimum. Every arrow gets its own line:
@@ -168,5 +179,5 @@ user_flow.py screens flow.json
 `check` exits 1 on errors (unknown references, a step that cannot be reached from a start, a step
 with no way out that is not an end, a decision with fewer than two exits, consecutive steps of a path
 with no edge between them, a missing image file, a bad `at`, a `note` node left over from the old format) and lists the edges that no scenario
-goes through. `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
+goes through, plus the crowding warnings above (they don't change the exit code). `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
 whoever designs the screens.

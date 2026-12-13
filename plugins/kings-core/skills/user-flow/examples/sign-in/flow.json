@@ -45,10 +45,6 @@
       "type": "decision",
       "label": "OK?",
       "title": "Credentials accepted?",
-      "codes": [
-        "AUTH01",
-        "AUTH02"
-      ],
       "at": [
         4,
         1
@@ -74,6 +70,9 @@
       "shows": [
         "Message: email or password is wrong",
         "Button: OK"
+      ],
+      "codes": [
+        "AUTH01"
       ]
     },
     "locked": {
@@ -86,6 +85,9 @@
       "shows": [
         "Message: the account is locked for 15 minutes",
         "Button: OK"
+      ],
+      "codes": [
+        "AUTH02"
       ]
     },
     "home": {
@@ -206,12 +208,7 @@
         "api",
         "ok",
         "home"
-      ],
-      "codes": {
-        "ok": [
-          "AUTH01"
-        ]
-      }
+      ]
     },
     "SIGNIN-3": {
       "title": "Too many attempts lock the account",
@@ -222,12 +219,7 @@
         "locked_q",
         "locked",
         "end_bad"
-      ],
-      "codes": {
-        "ok": [
-          "AUTH02"
-        ]
-      }
+      ]
     }
   }
 }

@@ -601,6 +601,118 @@ class ParallelGroupTests(unittest.TestCase):
         self.assertTrue(any("only a parallel group can be a step" in e for e in errors_of(d)))
 
 
+class ScreenCodeTests(unittest.TestCase):
+    def data(self):
+        d = base_data()
+        d["nodes"]["err"]["codes"] = ["E1", "E2", "E3"]
+        return d
+
+    def test_a_screen_or_dialog_carries_its_codes_in_the_full_flow(self):
+        scene = uf.build_flow_scene(make_flow(self.data()), True)
+        err = scene.by_id["err"]
+        self.assertEqual(err.codes, ["E1", "E2", "E3"])
+        self.assertEqual([b[0] for b in err.blocks], ["codes"])
+        xml, _, _ = uf.render_scene(scene, "t")
+        values = [c.get("value") for c in parse(xml)[0].iter("mxCell")]
+        for code in ("E1", "E2", "E3"):
+            self.assertIn(code, values)
+
+    def test_scenarios_show_the_codes_on_the_screen_that_is_reached(self):
+        flow = make_flow(self.data())
+        scene = uf.build_path_scene(flow, "T-2", True)
+        self.assertEqual(next(i for i in scene.insts if i.nid == "err").codes, ["E1", "E2", "E3"])
+        scene = uf.build_path_scene(flow, "T-1", True)   # never reaches the dialog: no tags
+        self.assertTrue(all(not i.codes for i in scene.insts))
+
+    def test_a_path_chooses_which_codes_of_the_screen_it_shows(self):
+        d = self.data()
+        d["paths"]["T-2"]["codes"] = {"err": ["E2"]}
+        scene = uf.build_path_scene(make_flow(d), "T-2", True)
+        self.assertEqual(next(i for i in scene.insts if i.nid == "err").codes, ["E2"])
+
+    def test_codes_of_a_decision_still_follow_the_failure_taken(self):
+        d = self.data()
+        d["nodes"]["d"]["codes"] = ["D1"]
+        flow = make_flow(d)
+        self.assertEqual(next(i for i in uf.build_path_scene(flow, "T-1", True).insts if i.nid == "d").codes, [])
+        self.assertEqual(next(i for i in uf.build_path_scene(flow, "T-2", True).insts if i.nid == "d").codes, ["D1"])
+
+    def test_codes_on_the_side_keep_the_arrow_free(self):
+        d = self.data()
+        d["nodes"]["err"]["codes_at"] = "right"
+        scene = uf.build_flow_scene(make_flow(d), True)
+        uf.render_scene(scene, "t")
+        for e in scene.edges:
+            if e["to"] == "err":
+                self.assertEqual(e["_en"], "top")
+                for (xa, ya), (xb, yb) in zip(e["pts"], e["pts"][1:]):
+                    for i in scene.insts:
+                        if i.nid == "err":
+                            for blk in i.blocks:
+                                x1, y1, x2, y2 = uf.block_rect(i, blk)
+                                self.assertFalse(min(xa, xb) < x2 and max(xa, xb) > x1 and min(ya, yb) < y2 and max(ya, yb) > y1)
+
+
+class CrowdWarningTests(unittest.TestCase):
+    def crowded(self, arriving=3, leaving=4):
+        nodes = {"start": {"type": "start", "at": [0, 0]},
+                 "hub": {"type": "merge", "title": "Hub", "at": [3, 2]}}
+        edges = []
+        for k in range(arriving):
+            nodes[f"in{k}"] = {"type": "step", "title": f"In {k}", "at": [1, k]}
+            edges.append({"from": "start", "to": f"in{k}"} if k == 0 else {"from": f"in{k - 1}", "to": f"in{k}"})
+            edges.append({"from": f"in{k}", "to": "hub"})
+        for k in range(leaving):
+            nodes[f"out{k}"] = {"type": "end_ok", "title": f"Out {k}", "at": [5, k]}
+            edges.append({"from": "hub", "to": f"out{k}"})
+        return {"title": "t", "nodes": nodes, "edges": edges, "paths": {}}
+
+    def warnings(self, data):
+        return uf.check_flow(make_flow(data))[1]["warnings"]
+
+    def test_more_than_two_arriving_or_three_leaving_is_a_warning_naming_the_node(self):
+        w = self.warnings(self.crowded())
+        self.assertEqual(len(w), 2)
+        self.assertTrue(any("Hub" in x and "3 arrows arriving" in x for x in w))
+        self.assertTrue(any("Hub" in x and "4 arrows leaving" in x for x in w))
+
+    def test_two_arriving_and_three_leaving_are_fine(self):
+        self.assertEqual(self.warnings(self.crowded(2, 3)), [])
+
+    def test_hidden_arrows_are_not_counted(self):
+        d = self.crowded(2, 3)
+        d["edges"].append({"from": "hub", "to": "out0", "hidden": True})
+        d["edges"].append({"from": "in0", "to": "hub", "hidden": True})
+        self.assertEqual(self.warnings(d), [])
+
+    def test_a_warning_does_not_fail_the_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "f.json")
+            with open(p, "w") as fh:
+                json.dump(self.crowded(), fh)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = uf.main(["check", p])
+            self.assertEqual(code, 0)
+            self.assertIn("WARNINGS (2)", out.getvalue())
+
+    def test_the_sample_flows_are_not_crowded(self):
+        with open(EXAMPLE, encoding="utf-8") as fh:
+            self.assertEqual(self.warnings(json.load(fh)), [])
+
+
+class SpacingTests(unittest.TestCase):
+    def test_gap_x_tightens_or_loosens_the_columns(self):
+        d = base_data()
+        wide = uf.build_flow_scene(make_flow(d), True)
+        wide.layout_fn({}, {})
+        d["gap_x"] = 90
+        tight = uf.build_flow_scene(make_flow(d), True)
+        tight.layout_fn({}, {})
+        far = lambda sc: max(i.cx for i in sc.insts)
+        self.assertLess(far(tight), far(wide))
+
+
 class CommandTests(unittest.TestCase):
     def test_draw_without_drawio_writes_the_file_and_says_so(self):
         orig = uf.find_drawio

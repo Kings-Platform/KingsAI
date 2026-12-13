@@ -16,7 +16,7 @@ following the colours. The same colours always mean the same thing, so a flow ne
 | Backend call | card `#BDE3FF`: name in bold, route below | Every request |
 | System component or SDK | card `#AFF4E3` | File window, clipboard |
 | Internal step with no screen | card `#E6E6E6` | Processing |
-| Error code | small tag `#E4CBFF`, only the code | Next to the arrow or the screen it explains |
+| Error code | small tag `#E4CBFF`, only the code | Beside the screen or dialog that shows the error, next to the arrow that arrives there. Never on the decision that detects it |
 | Note | small white card, grey border, short text, joined to its step by a thin dotted line | A rule that explains that step. It exists only attached to a step, right beside it |
 | Group | light box with a tab holding its name | Steps of one module, actions of one screen, or requests that run at the same time ("In parallel"): the arrow enters the box once and leaves it once |
 | Good end | green rectangle `#AFF4C6`: "End of flow" in bold and where it goes | |
@@ -44,6 +44,12 @@ replacing it later moves nothing.
   the node or merge they arrive at, or when they have the same colour and the same target, joining right
   before it. Crossings at a right angle are fine and kept to a minimum.
 - What an arrow does is said by its label, never by a loose note.
+- **Gathering.** Arrows that end at the same node meet first in a small merge diamond (a chain of them
+  when they come from different places). No node has several arrowheads on one side, and no two lines
+  meet with a jog before a node: at most two arrows arrive at any node.
+- **Splitting.** A node with many exits doesn't fan out by itself. One arrow goes from it to a small merge
+  diamond that serves the exits of one area (above or below the node); an exit that ends the flow goes
+  straight to its end. At most three arrows leave any node. A hub stays the size of a normal merge.
 
 ## Composition
 
@@ -58,6 +64,8 @@ replacing it later moves nothing.
   and one arrow out.
 - A note is attached to a step, right beside it, with a dotted line. A note that floats on the canvas, or
   that repeats what an arrow's label already says, is removed.
+- Bring the actions of the result screen up: their box starts level with the happy path or just below it,
+  and the return goes by the shortest side, not over the whole canvas.
 - Text is at least 16 px on the canvas, with accents.
 
 ## Scenario images

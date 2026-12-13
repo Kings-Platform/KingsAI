@@ -53,11 +53,13 @@ LANE = 24            # distance between two parallel lines in the same corridor
 PORT = 26            # distance between two arrows on the same side of a node
 GAP_X, GAP_Y = 120, 120
 GROUP_PAD, GROUP_TAB = 32, 40
+BORDER = 22          # arrows keep this far from the border of a group when they run along it
 STACK_GAP = 28       # between the cards of a parallel group
 NOTE_GAP = 30        # between a step and the note attached to it
 TAG_W, TAG_H = 88, 38
 FONT = 17
 
+MAX_ARRIVING, MAX_LEAVING = 2, 3   # `check` warns above these (drawn arrows only)
 YES_WORDS = {"sim", "yes"}
 NO_WORDS = {"nao", "no"}
 
@@ -367,7 +369,24 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
             else:
                 used.update(chain)
     uncovered = [i for i in valid if i not in used]
-    return errors, {"used": used, "uncovered": uncovered, "total": len(valid)}
+    warnings: list[str] = []
+    arriving: dict[str, int] = {}
+    leaving: dict[str, int] = {}
+    for i in valid:
+        e = flow.edges[i]
+        if e.get("hidden"):
+            continue
+        arriving[e["to"]] = arriving.get(e["to"], 0) + 1
+        leaving[e["from"]] = leaving.get(e["from"], 0) + 1
+    for nid, n in arriving.items():
+        if n > MAX_ARRIVING:
+            warnings.append(f"'{flow.title_of(nid)}' ({nid}) has {n} arrows arriving; gather them first in small merge "
+                            f"diamonds (at most {MAX_ARRIVING} per node)")
+    for nid, n in leaving.items():
+        if n > MAX_LEAVING:
+            warnings.append(f"'{flow.title_of(nid)}' ({nid}) has {n} arrows leaving; send each area's exits through a "
+                            f"small merge diamond (at most {MAX_LEAVING} per node)")
+    return errors, {"used": used, "uncovered": uncovered, "total": len(valid), "warnings": warnings}
 
 
 def cmd_check(flow: Flow) -> int:
@@ -378,6 +397,10 @@ def cmd_check(flow: Flow) -> int:
             print(f"  - {e}")
     else:
         print("No errors.")
+    if cov["warnings"]:
+        print(f"\nWARNINGS ({len(cov['warnings'])}), not errors")
+        for w in cov["warnings"]:
+            print(f"  - {w}")
     print(f"\nCoverage: {cov['total'] - len(cov['uncovered'])} of {cov['total']} edges are walked by a scenario "
           f"({len(flow.paths)} scenarios).")
     if cov["uncovered"]:
@@ -716,8 +739,8 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
     R = [0.0] * ncol
     U = [0.0] * nrow
     D = [0.0] * nrow
-    gx = [GAP_X] * ncol
-    gy = [GAP_Y] * nrow
+    gx = [float(scene.flow.data.get("gap_x", GAP_X))] * ncol
+    gy = [float(scene.flow.data.get("gap_y", GAP_Y))] * nrow
     member: dict[str, list] = {}
     for g in scene.groups:
         ms = [scene.by_id[m] for m in g["members"]]
@@ -881,6 +904,11 @@ class Router:
             if not blocked:
                 cost = (hi_x - lo_x) + (hi_y - lo_y)
                 for (gx1, gy1, gx2, gy2), members in self.groups:
+                    # a line never runs along the border of a group, inside or outside it
+                    if lo_x == hi_x and min(abs(lo_x - gx1), abs(lo_x - gx2)) < BORDER:
+                        cost += 4 * max(0, min(hi_y, gy2) - max(lo_y, gy1))
+                    elif lo_y == hi_y and min(abs(lo_y - gy1), abs(lo_y - gy2)) < BORDER:
+                        cost += 4 * max(0, min(hi_x, gx2) - max(lo_x, gx1))
                     if members & owner_ids:
                         continue
                     if lo_y == hi_y and gy1 < lo_y < gy2:
@@ -1093,6 +1121,8 @@ def route_scene(scene: Scene):
         nr = g.get("note_rect")
         if nr:
             hard.append((nr[0] - 4, nr[1] - 4, nr[2] + 4, nr[3] + 4))
+        gx1, gy1 = g["rect"][0], g["rect"][1]
+        hard.append((gx1 - 4, gy1 - GROUP_TAB - 4, gx1 + max(200, tw(g["title"], 19, True) + 40) + 4, gy1 + 2))
     assign_ports(scene)
     prepared = []
     req_x: list[float] = []
@@ -1566,7 +1596,10 @@ def build_path_scene(flow: Flow, pid: str, no_screens: bool) -> Scene:
             rel = over or n.get("image")
             if not no_screens and n.get("type") in SCREEN_TYPES:
                 inst.image = flow.image_path(rel)
-            if k >= len(hops) or hops[k][1] != "fail":
+            if n.get("type") in SCREEN_TYPES:
+                # a screen that explains codes shows them whenever the scenario reaches it
+                inst.codes = list(code_over.get(nid, n.get("codes", [])))
+            elif k >= len(hops) or hops[k][1] != "fail":
                 inst.codes = []
             elif nid in code_over:
                 inst.codes = list(code_over[nid])
