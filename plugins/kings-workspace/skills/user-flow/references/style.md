@@ -86,6 +86,9 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
   or `right` (the line goes up, then sideways). A "No" that goes to a screen in a later column:
   `exit: bottom`, `entry: left`. With several such exits in a row of diamonds, the nearest diamond goes
   to the nearest row, so the lines never cross.
+- **Free side first.** A diamond with two exits to different places uses a free side (a short step to the
+  left and then down) before sending both from the same side. A new exit on a screen goes above or below
+  the arrow that arrives on that side (`exit_at`), never across it.
 - **Text beside a diamond.** `question_at` is the side opposite to the arrow that leaves that side
   (question above when an exit goes down). A label sits next to where its arrow starts.
 - **Variants of one state** (several reasons for the same blocked screen): one screen with the reasons

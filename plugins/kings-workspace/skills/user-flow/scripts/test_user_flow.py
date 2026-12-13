@@ -1045,6 +1045,38 @@ class SeveralBlocksTests(unittest.TestCase):
         self.assertEqual(xml.count('edge="1"'), 7)
 
 
+class PortPositionTests(unittest.TestCase):
+    def data(self, exit_at=None):
+        d = {"title": "t", "nodes": {"a": {"type": "screen", "title": "A", "at": [1, 1]},
+                                     "b": {"type": "step", "title": "B", "at": [0, 0]},
+                                     "c": {"type": "step", "title": "C", "at": [0, 1]}},
+             "edges": [{"from": "c", "to": "a", "exit": "right", "entry": "left"},
+                       {"from": "a", "to": "b", "exit": "left", "entry": "bottom"}],
+             "groups": {}, "paths": {}}
+        if exit_at is not None:
+            d["edges"][1]["exit_at"] = exit_at
+        return d
+
+    def ports(self, exit_at=None):
+        sc = uf.build_flow_scene(make_flow(self.data(exit_at)), True)
+        uf.lay_out_and_route(sc)
+        return sc.edges[0]["_p1"], sc.edges[1]["_p0"], sc.by_id["a"].rect
+
+    def test_exit_at_puts_the_exit_on_a_fraction_of_the_side(self):
+        arrive, leave, (x1, y1, x2, y2) = self.ports(0.25)
+        self.assertAlmostEqual(leave[1], y1 + 0.25 * (y2 - y1))
+        self.assertLess(leave[1], arrive[1])   # above the arrow that arrives on the same side
+        self.assertEqual(leave[0], x1)
+
+    def test_the_other_arrows_do_not_move_when_one_is_placed(self):
+        arrive, _, (x1, y1, x2, y2) = self.ports(0.25)
+        self.assertAlmostEqual(arrive[1], (y1 + y2) / 2)
+
+    def test_exit_at_must_be_a_fraction(self):
+        self.assertTrue(any("exit_at" in e for e in errors_of(self.data(1.5))))
+        self.assertFalse(any("exit_at" in e for e in errors_of(self.data(0.5))))
+
+
 class CommandTests(unittest.TestCase):
     def test_draw_without_drawio_writes_the_file_and_says_so(self):
         orig = uf.find_drawio

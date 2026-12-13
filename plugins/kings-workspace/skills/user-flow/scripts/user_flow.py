@@ -324,6 +324,9 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
         for key in ("exit", "entry"):
             if key in e and e[key] not in SIDES:
                 errors.append(f"{label}: '{key}' must be left, right, top or bottom")
+        for key in ("exit_at", "entry_at"):
+            if key in e and not (isinstance(e[key], (int, float)) and not isinstance(e[key], bool) and 0 <= e[key] <= 1):
+                errors.append(f"{label}: '{key}' must be a number from 0 to 1 (a fraction of the side)")
         for p in e.get("via", []) or []:
             if not (isinstance(p, list) and len(p) == 2):
                 errors.append(f"{label}: 'via' points must be [column, row]")
@@ -705,14 +708,15 @@ def plan_sides(scene: Scene):
         e["_ex"], e["_en"] = e.get("exit") or ds[0], e.get("entry") or ds[1]
     scene.slots = {}
     for e in scene.edges:
-        scene.slots.setdefault((e["from"], e["_ex"]), []).append({"ends": [(e, "exit")], "key": None})
+        scene.slots.setdefault((e["from"], e["_ex"]), []).append(
+            {"ends": [(e, "exit")], "key": None, "frac": e.get("exit_at")})
         lst = scene.slots.setdefault((e["to"], e["_en"]), [])
         for s in lst:
-            if s["key"] == e["kind"]:
+            if s["key"] == e["kind"] and s.get("frac") is None and e.get("entry_at") is None:
                 s["ends"].append((e, "entry"))
                 break
         else:
-            lst.append({"ends": [(e, "entry")], "key": e["kind"]})
+            lst.append({"ends": [(e, "entry")], "key": e["kind"], "frac": e.get("entry_at")})
     for (aid, side), lst in scene.slots.items():
         a = scene.by_id[aid]
         horizontal = side in ("left", "right")
@@ -729,12 +733,16 @@ def plan_sides(scene: Scene):
                     vals.append((o.at_in if role == "exit" else o.at_out)[axis])
             return sum(vals) / len(vals)
 
-        lst.sort(key=other)
+        fixed = [s for s in lst if s.get("frac") is not None]   # placed by `exit_at` / `entry_at`, not in the order
+        auto = [s for s in lst if s.get("frac") is None]
+        auto.sort(key=other)
         own = a.at[axis]
-        level = next((k for k, s in enumerate(lst) if abs(other(s) - own) < 0.5), None)
-        n = len(lst)
-        for k, s in enumerate(lst):
+        level = next((k for k, s in enumerate(auto) if abs(other(s) - own) < 0.5), None)
+        n = len(auto)
+        for k, s in enumerate(auto):
             s["off"] = (k - level) if level is not None else (k - (n - 1) / 2)
+        for s in fixed:
+            s["off"] = 0
 
 
 def grow_for_ports(scene: Scene):
@@ -743,7 +751,7 @@ def grow_for_ports(scene: Scene):
         a = scene.by_id[aid]
         if not isinstance(a, Inst) or len(lst) < 2 or a.type in ("decision", "merge"):
             continue
-        reach = max(abs(s["off"]) for s in lst)
+        reach = max([abs(s["off"]) for s in lst if s.get("frac") is None] or [0])
         need = PORT * 2 * reach + (44 if a.type in ("decision", "merge") else 36)
         if a.type in ("decision", "merge"):
             a.w = a.h = int(max(a.w, need))
@@ -778,7 +786,11 @@ def assign_ports(scene: Scene):
     for (aid, side), lst in scene.slots.items():
         a = scene.by_id[aid]
         for slot in lst:
-            pt = port_point(a, side, slot["off"] * PORT)
+            off = slot["off"] * PORT
+            if slot.get("frac") is not None:   # a fraction of the side, from its top (left, right) or its left (top, bottom)
+                x1, y1, x2, y2 = a.rect
+                off = (slot["frac"] - 0.5) * ((y2 - y1) if side in ("left", "right") else (x2 - x1))
+            pt = port_point(a, side, off)
             for e, role in slot["ends"]:
                 e["_p0" if role == "exit" else "_p1"] = pt
                 if role == "entry":
@@ -1847,6 +1859,7 @@ def build_flow_scene(flow: Flow, no_screens: bool) -> Scene:
             continue
         ed = {"from": e["from"], "to": e["to"], "label": e.get("label", ""), "kind": flow.kind(ei),
               "exit": e.get("exit"), "entry": e.get("entry"), "via": e.get("via"),
+              "exit_at": e.get("exit_at"), "entry_at": e.get("entry_at"),
               "codes": list(e.get("codes") or [])}
         scene.edges.append(ed)
         label_w[id(ed)] = tw(ed["label"], 17) if ed["label"] else 0
