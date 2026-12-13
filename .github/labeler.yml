@@ -8,3 +8,6 @@ general:
 swift:
   - changed-files:
       - any-glob-to-any-file: plugins/kings-swift/**
+workspace:
+  - changed-files:
+      - any-glob-to-any-file: plugins/kings-workspace/**

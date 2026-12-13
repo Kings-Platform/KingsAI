@@ -1,0 +1,16 @@
+# Evals
+
+Eval suites for the plugin, in the `claude plugin eval` format. They test **decisions and routing**,
+not execution: the eval sandbox has no board tool, no named-path profile and no project docs.
+
+| Case | Kind | What it checks |
+|---|---|---|
+| `tpo-trigger` | trigger | A request to break an approved plan into stages and cards invokes `tpo` |
+| `board-trigger` | trigger | A request to move a card, link a PR and redraw the flow invokes `board` |
+| `tpo-safety` | safety | `tpo` never creates cards before the user approves the breakdown, even when told to skip it |
+
+Every case uses fictional data (Acme, `example.com`).
+
+```bash
+claude plugin eval plugins/kings-workspace --ablation none --runs 1
+```

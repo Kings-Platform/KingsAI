@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(inputs.plugin && format('["{0}"]', inputs.plugin) || '["plugins/kings-core","plugins/kings-general","plugins/kings-swift"]') }}
+        plugin: ${{ fromJSON(inputs.plugin && format('["{0}"]', inputs.plugin) || '["plugins/kings-core","plugins/kings-general","plugins/kings-swift","plugins/kings-workspace"]') }}
     permissions:
       contents: read
     uses: Kings-Platform/KingsActions/.github/workflows/plugin-eval.yml@v2

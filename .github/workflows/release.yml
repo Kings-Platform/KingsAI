@@ -26,6 +26,7 @@ jobs:
         kings-core=core
         kings-general=general
         kings-swift=swift
+        kings-workspace=workspace
       release-type: ${{ inputs.release-type }}
       plugins: ${{ inputs.plugins }}
     secrets:
