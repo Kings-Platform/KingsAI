@@ -71,14 +71,20 @@ looks wrong.
 
 Show the user the flow and wait for their ok before writing scenarios from it.
 
-## 4. Scenarios from the paths
+## 4. One drawing per scenario
 
 Each path that proves something different is one scenario, the ones about the problem in step 1
-first. Add it to `paths` under its id (from the project's own list, when it has one) and run `check`:
-an edge no scenario goes through is a missing scenario, or a path that isn't worth a test. Say which.
+first. A path shows where the user goes, not whether the result is right: rules need scenarios of their
+own, with concrete data, even when they walk the same steps.
 
-A path shows where the user goes, not whether the result is right: rules need scenarios of their own,
-with concrete data, even when they walk the same steps. `note` holds the rule in those.
+With the flow **and** the scenario list approved, hand them to the `flow-scenarios` agent: the flow file,
+the list (under the project's own ids), this skill's folder and the output folder. It fills `paths`, draws
+each scenario and checks the drawing against the text, without touching the approved flow. Several flows →
+one agent each, in parallel.
+
+What it reports goes to the user: a scenario the flow can't show means a gap in the flow or in the app,
+and an arrow no scenario walks is a missing scenario or a path that isn't worth a test. The flow changed
+→ call it again, with only the affected ids.
 
 ## 5. Put the screens in
 
