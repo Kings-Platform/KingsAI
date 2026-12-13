@@ -205,7 +205,7 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(len(flow.resolve("s", "d")), 1)
         self.assertIsNone(flow.resolve("s", "done"))
 
-    def test_chain_style_takes_first_label_and_first_special_kind(self):
+    def test_chain_style_takes_last_label_and_first_special_kind(self):
         d = base_data()
         d["edges"][4]["kind"] = "restart"
         flow = make_flow(d)
@@ -459,7 +459,7 @@ class ArrowTests(unittest.TestCase):
         finally:
             uf.route_scene = real_route
         self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[1][0], {0: uf.LANE})
+        self.assertEqual(calls[1][0], {(None, 0): uf.LANE})
         self.assertAlmostEqual(widths[1] - widths[0], uf.LANE)
 
     def test_real_flows_have_no_arrows_on_top_of_each_other(self):
@@ -664,7 +664,7 @@ class CrowdWarningTests(unittest.TestCase):
             edges.append({"from": f"in{k}", "to": "hub"})
         for k in range(leaving):
             nodes[f"out{k}"] = {"type": "end_ok", "title": f"Out {k}", "at": [5, k]}
-            edges.append({"from": "hub", "to": f"out{k}"})
+            edges.append({"from": "hub", "to": f"out{k}", "label": f"Go {k}"})
         return {"title": "t", "nodes": nodes, "edges": edges, "paths": {}}
 
     def warnings(self, data):
@@ -711,6 +711,259 @@ class SpacingTests(unittest.TestCase):
         tight.layout_fn({}, {})
         far = lambda sc: max(i.cx for i in sc.insts)
         self.assertLess(far(tight), far(wide))
+
+
+class EdgeCodeTests(unittest.TestCase):
+    def data(self):
+        d = base_data()
+        d["edges"][4]["codes"] = ["E1", "E2", "E3", "E4", "E5"]
+        return d
+
+    def tags_of(self, scene):
+        return [e["codes"] for e in scene.edges]
+
+    def test_the_codes_of_an_arrow_are_drawn_once_beside_it(self):
+        flow = make_flow(self.data())
+        scene = uf.build_flow_scene(flow, True)
+        xml, _, _ = uf.render_scene(scene, "t")
+        values = [c.get("value") for c in parse(xml)[0].iter("mxCell")]
+        for code in ("E1", "E2", "E3", "E4", "E5"):
+            self.assertEqual(values.count(code), 1)
+
+    def test_the_tags_keep_clear_of_nodes_and_arrows(self):
+        scene = uf.build_flow_scene(make_flow(self.data()), True)
+        uf.render_scene(scene, "t")
+        edge = next(e for e in scene.edges if e["codes"])
+        bw, bh = uf.tags_size(len(edge["codes"]))
+        rects = []
+        for i in scene.insts:
+            rects.append(i.rect)
+            rects.extend(uf.block_rect(i, b) for b in i.blocks)
+        taken = []
+        r = uf.place_tags(edge, scene.edges, taken, rects)
+        self.assertEqual((round(r[2] - r[0]), round(r[3] - r[1])), (round(bw), round(bh)))
+        self.assertFalse(any(uf._hit(r, q) for q in rects))
+        self.assertFalse(any(uf._seg_in_rect(e, r) for e in scene.edges))
+
+    def test_a_scenario_shows_the_codes_of_the_arrow_it_takes_and_may_choose_some(self):
+        d = self.data()
+        d["paths"]["T-2"]["codes"] = {"d": ["E2"]}
+        flow = make_flow(d)
+        scene = uf.build_path_scene(flow, "T-2", True)
+        self.assertEqual(self.tags_of(scene), [[], ["E2"], []])
+        d["paths"]["T-2"].pop("codes")
+        scene = uf.build_path_scene(make_flow(d), "T-2", True)
+        self.assertEqual(self.tags_of(scene)[1], ["E1", "E2", "E3", "E4", "E5"])
+        self.assertTrue(all(not i.codes for i in scene.insts))   # the decision itself carries none
+        self.assertEqual(self.tags_of(uf.build_path_scene(make_flow(d), "T-1", True)), [[], [], []])
+
+    def test_a_scenario_with_codes_leaves_room_for_the_tags(self):
+        d = self.data()
+        scene = uf.build_path_scene(make_flow(d), "T-2", True)
+        uf.render_scene(scene, "t")
+        a, b = scene.insts[1], scene.insts[2]
+        self.assertGreaterEqual(b.cx - a.cx - (a.w + b.w) / 2, uf.tags_size(5)[0] + 50)
+
+    def test_two_screens_with_the_same_codes_are_a_warning(self):
+        d = base_data()
+        d["nodes"]["err"]["codes"] = ["E1", "E2"]
+        d["nodes"]["other"] = {"type": "dialog", "title": "Other", "codes": ["E2", "E1"], "at": [2, 1]}
+        d["edges"].append({"from": "d", "to": "other", "label": "Maybe"})
+        d["edges"].append({"from": "other", "to": "m", "label": "OK"})
+        w = uf.check_flow(make_flow(d))[1]["warnings"]
+        self.assertTrue(any("err, other" in x and "same codes" in x for x in w))
+        d["nodes"]["other"]["codes"] = ["E3"]
+        self.assertFalse(any("same codes" in x for x in uf.check_flow(make_flow(d))[1]["warnings"]))
+
+    def test_codes_must_be_a_list_of_strings(self):
+        d = base_data()
+        d["edges"][4]["codes"] = "E1"
+        self.assertTrue(any("'codes' must be a list" in e for e in errors_of(d)))
+
+
+class UnlabeledExitTests(unittest.TestCase):
+    def warnings(self, d):
+        return [w for w in uf.check_flow(make_flow(d))[1]["warnings"] if "no label" in w]
+
+    def fork(self, kind_a=None, label_a=None, node_label=""):
+        d = base_data()
+        d["nodes"]["q"] = {"type": "decision", "label": node_label, "title": "Which?", "at": [3, 2]}
+        d["nodes"]["x"] = {"type": "step", "title": "X", "at": [4, 2]}
+        d["nodes"]["y"] = {"type": "step", "title": "Y", "at": [4, 3]}
+        d["edges"] += [{"from": "x", "to": "m"}, {"from": "y", "to": "m"}]
+        d["edges"] += [{"from": "err", "to": "q", "label": "More"}]
+        a = {"from": "q", "to": "x"}
+        if kind_a:
+            a["kind"] = kind_a
+        if label_a:
+            a["label"] = label_a
+        d["edges"] += [a, {"from": "q", "to": "y", "label": "Other"}]
+        return d
+
+    def test_a_diamond_exit_without_a_label_is_a_warning(self):
+        w = self.warnings(self.fork())
+        self.assertEqual(len(w), 1)
+        self.assertIn("Which?", w[0])
+        self.assertIn("Which? -> X", w[0])
+
+    def test_labelled_exits_are_fine(self):
+        self.assertEqual(self.warnings(self.fork(label_a="One")), [])
+
+    def test_the_green_and_red_exits_of_an_ok_diamond_need_no_label(self):
+        d = base_data()   # d is the "OK?" diamond: one green, one red
+        d["edges"][4].pop("label")
+        self.assertEqual(self.warnings(d), [])
+
+    def test_green_or_red_does_not_excuse_a_diamond_without_the_ok_label(self):
+        self.assertEqual(len(self.warnings(self.fork(kind_a="ok"))), 1)
+
+    def test_an_arrow_into_an_end_needs_no_label(self):
+        d = self.fork(label_a="One")
+        d["nodes"]["y"] = {"type": "end_ok", "title": "Y", "at": [4, 3]}
+        d["edges"] = [e for e in d["edges"] if e["from"] != "y"]
+        for e in d["edges"]:
+            if e["from"] == "q" and e["to"] == "y":
+                e.pop("label")
+        self.assertEqual(self.warnings(d), [])
+
+    def test_a_merge_with_several_exits_must_label_them_and_hidden_ones_do_not_count(self):
+        d = base_data()
+        d["edges"].append({"from": "m", "to": "err"})
+        self.assertEqual(len(self.warnings(d)), 2)   # m -> s and m -> err
+        d["edges"][-1]["hidden"] = True
+        self.assertEqual(self.warnings(d), [])
+
+
+class DiamondSizeTests(unittest.TestCase):
+    def test_only_two_diamond_sizes_whatever_the_text_or_the_arrows(self):
+        d = base_data()
+        d["nodes"]["d"]["label"] = "Long?"
+        d["nodes"]["q"] = {"type": "decision", "label": "", "question": "A rather long question to answer?", "at": [3, 2]}
+        d["nodes"]["x"] = {"type": "end_ok", "title": "X", "at": [4, 2]}
+        d["nodes"]["m2"] = {"type": "merge", "at": [2, 1]}
+        d["edges"] += [{"from": "err", "to": "q", "label": "More"}, {"from": "q", "to": "x", "label": "A"},
+                       {"from": "q", "to": "m2", "label": "B"}, {"from": "q", "to": "m", "label": "C", "exit": "bottom"},
+                       {"from": "m2", "to": "s", "label": "R"}, {"from": "m2", "to": "m", "label": "S"}]
+        scene = uf.build_flow_scene(make_flow(d), True)
+        uf.render_scene(scene, "t")
+        sizes = {(i.type, i.w, i.h) for i in scene.insts if i.type in ("decision", "merge")}
+        self.assertEqual(sizes, {("decision", uf.DECISION_SIZE, uf.DECISION_SIZE), ("merge", uf.MERGE_SIZE, uf.MERGE_SIZE)})
+
+    def test_a_label_too_long_for_the_diamond_is_a_warning(self):
+        d = base_data()
+        d["nodes"]["d"]["label"] = "Certificate valid?"
+        w = uf.check_flow(make_flow(d))[1]["warnings"]
+        self.assertTrue(any("does not fit in the diamond" in x for x in w))
+
+
+class SpacingTests2(unittest.TestCase):
+    def test_a_question_does_not_widen_the_column_much(self):
+        d = base_data()
+        d["nodes"]["d"].update({"label": "", "question": "Is there a payment pending today?"})
+        scene = uf.build_flow_scene(make_flow(d), True)
+        d_inst = scene.by_id["d"]
+        self.assertLessEqual(d_inst.hover, uf.QUESTION_W / 2 + 10)
+
+    def test_the_last_label_of_a_hop_through_merges_names_it(self):
+        d = base_data()
+        d["edges"][5]["label"] = "Retry"    # err -> m
+        d["edges"][1]["label"] = "Open"     # m -> s
+        flow = make_flow(d)
+        self.assertEqual(flow.chain_style(flow.resolve("err", "s"))[0], "Open")
+
+
+class ReturnCardTests(unittest.TestCase):
+    def data(self):
+        d = base_data()
+        d["nodes"]["back"] = {"type": "return", "title": "Back to the form", "text": "Nothing changes", "at": [4, 1]}
+        d["edges"][5] = {"from": "err", "to": "back", "label": "OK"}
+        d["edges"].append({"from": "back", "to": "s", "hidden": True})
+        d["paths"]["T-2"] = {"title": "Retry", "steps": ["s", "d", "err", "back", "s"]}
+        return d
+
+    def test_a_return_card_may_stop_the_flow_and_a_hidden_edge_lets_scenarios_go_on(self):
+        d = self.data()
+        self.assertEqual(errors_of(d), [])
+        d["edges"].pop()   # without the hidden edge the scenario cannot continue after it
+        self.assertTrue(any("no edge between 'back' and 's'" in e for e in errors_of(d)))
+
+    def test_a_return_card_is_a_dashed_neutral_card_with_two_lines(self):
+        scene = uf.build_flow_scene(make_flow(self.data()), True)
+        xml, _, _ = uf.render_scene(scene, "t")
+        cells = [c for c in parse(xml)[0].iter("mxCell") if "Back to the form" in (c.get("value") or "")]
+        self.assertEqual(len(cells), 1)
+        self.assertIn("dashed=1", cells[0].get("style"))
+        self.assertIn("Nothing changes", cells[0].get("value"))
+
+    def test_a_scenario_draws_the_return_card(self):
+        scene = uf.build_path_scene(make_flow(self.data()), "T-2", True)
+        self.assertEqual([i.nid for i in scene.insts], ["s", "d", "err", "back", "s"])
+
+
+class CompactGroupTests(unittest.TestCase):
+    def data(self, compact):
+        nodes = {"start": {"type": "start", "at": [0, 0]},
+                 "big": {"type": "screen", "title": "Big", "at": [1, 0]},
+                 "tall": {"type": "screen", "title": "Tall", "at": [1, 1]},
+                 "a": {"type": "step", "title": "A", "at": [3, 1]},
+                 "b": {"type": "step", "title": "B", "at": [3, 2]},
+                 "c": {"type": "step", "title": "C", "at": [4, 2]},
+                 "end": {"type": "end_ok", "title": "End", "at": [5, 2]}}
+        edges = [{"from": "start", "to": "big"}, {"from": "big", "to": "tall", "label": "Next", "exit": "bottom", "entry": "top"},
+                 {"from": "tall", "to": "a", "label": "Go"}, {"from": "a", "to": "b", "label": "Then"},
+                 {"from": "b", "to": "c"}, {"from": "c", "to": "end"}]
+        g = {"title": "Box", "nodes": ["a", "b", "c"]}
+        if compact:
+            g.update({"compact": True, "anchor": "a"})
+        return {"title": "t", "nodes": nodes, "edges": edges, "groups": {"box": g}, "paths": {}}
+
+    def laid(self, compact):
+        scene = uf.build_flow_scene(make_flow(self.data(compact)), True)
+        scene.layout_fn({}, {})
+        return scene
+
+    def test_a_compact_group_does_not_take_the_height_of_the_screens_in_its_rows(self):
+        loose, tight = self.laid(False), self.laid(True)
+        gap = lambda sc: sc.by_id["b"].cy - sc.by_id["a"].cy
+        self.assertLess(gap(tight), gap(loose))
+
+    def test_the_anchor_stays_on_its_row_and_members_keep_their_order(self):
+        sc = self.laid(True)
+        self.assertAlmostEqual(sc.by_id["a"].cy, sc.by_id["tall"].cy)
+        self.assertGreater(sc.by_id["b"].cy, sc.by_id["a"].cy)
+        self.assertGreater(sc.by_id["c"].cx, sc.by_id["b"].cx)
+        self.assertEqual(sc.by_id["b"].cx, sc.by_id["a"].cx)
+
+    def test_a_compact_group_does_not_push_the_rows_when_nothing_is_in_its_way(self):
+        def rows(with_group):
+            d = self.data(with_group)
+            d["nodes"]["dlg"] = {"type": "dialog", "title": "Tall member", "at": [4, 1]}   # taller than the row above it
+            d["edges"].append({"from": "a", "to": "dlg", "label": "Dlg", "exit": "top", "entry": "bottom"})
+            d["groups"]["box"]["nodes"].append("dlg")
+            if not with_group:
+                d["groups"] = {}
+            sc = uf.build_flow_scene(make_flow(d), True)
+            sc.layout_fn({}, {})
+            return sc.by_id["tall"].cy - sc.by_id["big"].cy
+        self.assertEqual(rows(True), rows(False))
+
+    def test_a_compact_group_pushes_the_row_when_it_would_touch_a_node(self):
+        d = self.data(True)
+        d["nodes"]["blocker"] = {"type": "screen", "title": "In the way", "at": [3, 0]}
+        d["edges"].append({"from": "big", "to": "blocker", "label": "X"})
+        sc = uf.build_flow_scene(make_flow(d), True)
+        sc.layout_fn({}, {})
+        blocker, a = sc.by_id["blocker"], sc.by_id["a"]
+        self.assertGreaterEqual(a.cy - a.ext["up"] - blocker.cy, blocker.h / 2)
+
+    def test_a_compact_group_renders_without_overlap(self):
+        sc = uf.build_flow_scene(make_flow(self.data(True)), True)
+        xml, _, _ = uf.render_scene(sc, "t")
+        parse(xml)
+        rects = [i.rect for i in sc.insts]
+        for n, r in enumerate(rects):
+            for q in rects[n + 1:]:
+                self.assertFalse(uf._hit(r, q))
 
 
 class CommandTests(unittest.TestCase):

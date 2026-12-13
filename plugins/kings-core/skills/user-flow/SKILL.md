@@ -54,9 +54,9 @@ Format: [`references/flow-format.md`](references/flow-format.md). Example:
 - A rule goes in the `note` of the step where it applies (drawn beside it, with a dotted line); never a
   loose note, and never one that repeats what an arrow's label says
 - A plain yes/no answer after a decision is coloured for you (green, red); write `kind` only to change it
-- Error codes go on the screen or dialog that shows the error (any of them may lead to it), not on the
-  decision. Arrows that meet go through small merge diamonds first; a node with many exits sends each area
-  through one diamond. `check` warns when a node has more than two arrows arriving or three leaving
+- Error codes that several screens can show go once on the red arrow that produces them (`codes` on the
+  edge); a code of one screen goes on that screen. Label every exit of a diamond with more than one exit. Arrows that meet go through small merge diamonds first; a node with many exits sends each area
+  through one diamond. `check` warns when a node has more than two arrows arriving or three leaving, an exit has no label, or two screens carry the same codes
 - Fill `shows` on **every** screen, even the ones with an image: it is the designer's briefing
 
 ## 3. Check, draw, look

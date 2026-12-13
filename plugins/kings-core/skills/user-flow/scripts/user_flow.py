@@ -28,9 +28,10 @@ from bisect import bisect_left
 from xml.sax.saxutils import escape
 
 NODE_TYPES = {"start", "screen", "dialog", "loading", "decision", "merge", "backend", "component",
-              "step", "end_ok", "end_bad"}
+              "step", "end_ok", "end_bad", "return"}
 SCREEN_TYPES = {"screen", "dialog", "loading"}
 END_TYPES = {"end_ok", "end_bad"}
+LEAF_TYPES = END_TYPES | {"return"}   # nodes the flow may stop at: an end, or a pointer back to a screen drawn elsewhere
 EDGE_KINDS = {"normal", "ok", "fail", "special", "restart"}
 SIDES = {"left": 2, "bottom": 1, "right": 0, "top": 3}
 DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # right, down, left, up
@@ -45,13 +46,16 @@ LINE = {"normal": ("#B4B4B4", False), "ok": ("#14AE5C", False), "fail": ("#E5512
         "special": ("#9747FF", False), "restart": ("#B4B4B4", True)}
 CARD = {"backend": ("#BDE3FF", "#8DB8D9"), "component": ("#AFF4E3", "#7FCDB8"),
         "step": ("#E6E6E6", "#BDBDBD"), "end_ok": ("#AFF4C6", "#66B98A"),
-        "end_bad": ("#FFC7C1", "#E08A82")}
+        "end_bad": ("#FFC7C1", "#E08A82"), "return": ("#F4F4F4", "#B0B0B0")}
 
 # ---- geometry constants
 STUB = 30            # straight piece every arrow keeps when it leaves or reaches a node
 LANE = 24            # distance between two parallel lines in the same corridor
 PORT = 26            # distance between two arrows on the same side of a node
-GAP_X, GAP_Y = 120, 120
+DECISION_SIZE, MERGE_SIZE = 100, 56   # the only two diamond sizes: a choice (text or question) and a connector
+GAP_X, GAP_Y = 100, 90
+QUESTION_W = 150     # a question beside a decision wraps at this width, so it never widens the column much
+EDGE_TAGS_PER_ROW = 3
 GROUP_PAD, GROUP_TAB = 32, 40
 BORDER = 22          # arrows keep this far from the border of a group when they run along it
 STACK_GAP = 28       # between the cards of a parallel group
@@ -226,9 +230,16 @@ class Flow:
         return walk(a)
 
     def chain_style(self, chain: list[int]) -> tuple[str, str]:
-        label = next((self.edges[i].get("label") for i in chain if self.edges[i].get("label")), "")
+        """Label and colour of a hop that goes through merges: the last label is the most specific one."""
+        label = next((self.edges[i].get("label") for i in reversed(chain) if self.edges[i].get("label")), "")
         kind = next((self.kind(i) for i in chain if self.kind(i) != "normal"), "normal")
         return label, kind
+
+    def chain_codes(self, chain: list[int]) -> list[str]:
+        out: list[str] = []
+        for i in chain:
+            out += [c for c in (self.edges[i].get("codes") or []) if c not in out]
+        return out
 
     def edge_name(self, ei: int) -> str:
         e = self.edges[ei]
@@ -310,6 +321,8 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
         for p in e.get("via", []) or []:
             if not (isinstance(p, list) and len(p) == 2):
                 errors.append(f"{label}: 'via' points must be [column, row]")
+        if "codes" in e and not (isinstance(e["codes"], list) and all(isinstance(c, str) for c in e["codes"])):
+            errors.append(f"{label}: 'codes' must be a list of strings")
     valid = [i for i, e in enumerate(flow.edges) if e.get("from") in ends_ok and e.get("to") in ends_ok]
     xedges = [x for x in flow.expanded_edges() if x[2] in valid]
     succ: dict[str, list[str]] = {}
@@ -330,7 +343,7 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
         t = n.get("type")
         if starts and nid not in reach:
             errors.append(f"step '{nid}' cannot be reached from a start")
-        if not succ.get(nid) and t not in END_TYPES:
+        if not succ.get(nid) and t not in LEAF_TYPES:
             errors.append(f"step '{nid}' has no way out and is not an end")
         if t == "decision":
             exits = [ei for ei in flow.out_edges.get(nid, []) if ei in valid]
@@ -386,7 +399,43 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
         if n > MAX_LEAVING:
             warnings.append(f"'{flow.title_of(nid)}' ({nid}) has {n} arrows leaving; send each area's exits through a "
                             f"small merge diamond (at most {MAX_LEAVING} per node)")
+    for nid, n in nodes.items():
+        if n.get("type") == "decision" and n.get("label") and tw(n["label"], 18, True) > DECISION_SIZE * 0.62:
+            warnings.append(f"decision '{nid}': the label '{n['label']}' does not fit in the diamond; keep it to a few "
+                            f"characters (`OK?`) and put the question in 'question'")
+    warnings += unlabeled_exit_warnings(flow, valid)
+    warnings += repeated_codes_warnings(flow)
     return errors, {"used": used, "uncovered": uncovered, "total": len(valid), "warnings": warnings}
+
+
+def unlabeled_exit_warnings(flow: Flow, valid: list[int]) -> list[str]:
+    """A diamond with several exits says what each one is. The green and red exits of an `OK?` diamond
+    are the exception: their colour is the label."""
+    out = []
+    for nid, n in flow.nodes.items():
+        if n.get("type") not in ("decision", "merge"):
+            continue
+        exits = [i for i in flow.out_edges.get(nid, []) if i in valid and not flow.edges[i].get("hidden")]
+        if len(exits) < 2:
+            continue
+        bare = [i for i in exits if not flow.edges[i].get("label")
+                and flow.ntype(flow.edges[i].get("to")) not in END_TYPES
+                and not (n.get("label") and flow.kind(i) in ("ok", "fail"))]
+        for i in bare:
+            out.append(f"'{flow.title_of(nid)}' ({nid}) has several exits and this one has no label: "
+                       f"{flow.edge_name(i)}")
+    return out
+
+
+def repeated_codes_warnings(flow: Flow) -> list[str]:
+    """Two screens with the same list of codes: the codes belong on the arrow that produces them."""
+    seen: dict[tuple, list[str]] = {}
+    for nid, n in flow.nodes.items():
+        codes = tuple(sorted(n.get("codes") or []))
+        if codes and n.get("type") in SCREEN_TYPES:
+            seen.setdefault(codes, []).append(nid)
+    return [f"{', '.join(ids)} carry the same codes ({', '.join(c)}); show them once with 'codes' on the arrow "
+            f"that leads to those screens" for c, ids in seen.items() if len(ids) > 1]
 
 
 def cmd_check(flow: Flow) -> int:
@@ -546,6 +595,8 @@ class Scene:
         self.grid = False
         self.gaps_x: list[tuple[float, float]] = []
         self.gaps_y: list[tuple[float, float]] = []
+        self.gap_keys_x: list = []
+        self.gap_keys_y: list = []
         self.forced: list[tuple[str, float]] = []
 
     def add(self, inst: Inst):
@@ -560,10 +611,9 @@ def measure(inst: Inst, sw: int, sh: int):
     elif t == "start":
         inst.w = inst.h = 120
     elif t == "decision":
-        s = max(100, tw(inst.label, 18, True) + 56)
-        inst.w = inst.h = int(s)
+        inst.w = inst.h = DECISION_SIZE
     elif t == "merge":
-        inst.w = inst.h = 56
+        inst.w = inst.h = MERGE_SIZE
     elif t == "pgroup":
         for c in inst.children:
             measure(c, sw, sh)
@@ -582,8 +632,8 @@ def measure(inst: Inst, sw: int, sh: int):
     inst.blocks = []
     if inst.question:
         side = key.get(inst.question_at, "up")
-        lines = wrap(inst.question, 250, FONT)
-        bw = min(260, max(tw(x, FONT) for x in lines) + 12)
+        lines = wrap(inst.question, QUESTION_W, FONT)
+        bw = min(QUESTION_W + 12, max(tw(x, FONT) for x in lines) + 12)
         bh = 25 * len(lines)
         _place(inst, "question", side, side_off, bw, bh, inst.question)
     if inst.codes:
@@ -685,7 +735,7 @@ def grow_for_ports(scene: Scene):
     """Make a node big enough to hold, PORT apart, the arrows on its busiest side."""
     for (aid, side), lst in scene.slots.items():
         a = scene.by_id[aid]
-        if not isinstance(a, Inst) or len(lst) < 2:
+        if not isinstance(a, Inst) or len(lst) < 2 or a.type in ("decision", "merge"):
             continue
         reach = max(abs(s["off"]) for s in lst)
         need = PORT * 2 * reach + (44 if a.type in ("decision", "merge") else 36)
@@ -729,20 +779,29 @@ def assign_ports(scene: Scene):
                     e["_entry_key"] = (round(pt[0]), round(pt[1]))
 
 
+def tags_size(n: int, per: int = EDGE_TAGS_PER_ROW) -> tuple[float, float]:
+    cols = min(per, n)
+    rows = math.ceil(n / per)
+    return cols * TAG_W + (cols - 1) * 8, rows * TAG_H + (rows - 1) * 8
+
+
 # ---- grid layout -------------------------------------------------------------
-def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
-    extra_gx, extra_gy = extra_gx or {}, extra_gy or {}
-    insts = scene.insts
-    ncol = max(i.at[0] for i in insts) + 1
-    nrow = max(i.at[1] for i in insts) + 1
+def solve_grid(scene: Scene, insts: list, cols: list, rows: list, label_w: dict, gap_x: float, gap_y: float,
+               padded: list, extra_gx: dict, extra_gy: dict, scope=None, overrides: bool = True) -> dict:
+    """Sizes and centres of a grid of cells: column widths and row heights come from the largest item, so nothing
+    overlaps. `cols` and `rows` are the cell coordinates the grid has (a column with nothing in it still takes
+    its gap). `padded` are the groups whose box is drawn around members of this grid."""
+    ci = {c: n for n, c in enumerate(cols)}
+    ri = {r: n for n, r in enumerate(rows)}
+    ncol, nrow = len(cols), len(rows)
     L = [0.0] * ncol
     R = [0.0] * ncol
     U = [0.0] * nrow
     D = [0.0] * nrow
-    gx = [float(scene.flow.data.get("gap_x", GAP_X))] * ncol
-    gy = [float(scene.flow.data.get("gap_y", GAP_Y))] * nrow
+    gx = [float(gap_x)] * ncol
+    gy = [float(gap_y)] * nrow
     member: dict[str, list] = {}
-    for g in scene.groups:
+    for g in padded:
         ms = [scene.by_id[m] for m in g["members"]]
         g["bounds"] = (min(m.at[0] for m in ms), max(m.at[0] for m in ms),
                        min(m.at[1] for m in ms), max(m.at[1] for m in ms))
@@ -755,7 +814,7 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
         for m in ms:
             member.setdefault(m.id, []).append(g)
     for i in insts:
-        c, r = i.at
+        c, r = ci[i.at[0]], ri[i.at[1]]
         l = max(i.w / 2 + i.ext["left"], i.hover)
         rr = max(i.w / 2 + i.ext["right"], i.hover)
         u = i.h / 2 + i.ext["up"] - i.dy
@@ -763,49 +822,152 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
         for g in member.get(i.id, []):
             c0, c1, r0, r1 = g["bounds"]
             ex = g.get("extra", {})
-            if c == c0:
+            if i.at[0] == c0:
                 l += GROUP_PAD + ex.get("left", 0)
-            if c == c1:
+            if i.at[0] == c1:
                 rr += GROUP_PAD + ex.get("right", 0)
-            if r == r0:
+            if i.at[1] == r0:
                 u += GROUP_PAD + GROUP_TAB + ex.get("up", 0)
-            if r == r1:
+            if i.at[1] == r1:
                 d += GROUP_PAD + ex.get("down", 0)
         L[c] = max(L[c], l)
         R[c] = max(R[c], rr)
         U[r] = max(U[r], u)
         D[r] = max(D[r], d)
+    ids = {i.id for i in insts}
     for e in scene.edges:
+        if e["from"] not in ids or e["to"] not in ids:
+            continue
         a, b = scene.by_id[e["from"]], scene.by_id[e["to"]]
-        if e.get("label") and isinstance(a, Inst) and isinstance(b, Inst) and a.at[1] == b.at[1] \
-                and abs(a.at[0] - b.at[0]) == 1:
-            k = min(a.at[0], b.at[0])
-            gx[k] = max(gx[k], edge_label_w.get(id(e), 0) + 70)
-    for key, arr in (("col_gaps", gx), ("row_gaps", gy)):
-        for k, v in (scene.flow.data.get(key) or {}).items():
-            if str(k).isdigit() and int(k) < len(arr):
-                arr[int(k)] = float(v)
+        if isinstance(a, Inst) and isinstance(b, Inst) and a.at[1] == b.at[1] and abs(ci[a.at[0]] - ci[b.at[0]]) == 1:
+            k = min(ci[a.at[0]], ci[b.at[0]])
+            if e.get("label"):
+                gx[k] = max(gx[k], label_w.get(id(e), 0) + 70)
+            if e.get("codes"):
+                gx[k] = max(gx[k], tags_size(len(e["codes"]))[0] + 50)
+    if overrides:
+        for key, arr in (("col_gaps", gx), ("row_gaps", gy)):
+            for k, v in (scene.flow.data.get(key) or {}).items():
+                if str(k).isdigit() and int(k) < len(arr):
+                    arr[int(k)] = float(v)
     for k, v in extra_gx.items():
-        gx[k] += v
+        if k[0] == scope and k[1] < ncol:
+            gx[k[1]] += v
     for k, v in extra_gy.items():
-        gy[k] += v
-    cx = [0.0] * ncol
-    cy = [0.0] * nrow
-    cx[0] = L[0]
-    for k in range(1, ncol):
-        cx[k] = cx[k - 1] + R[k - 1] + gx[k - 1] + L[k]
-    cy[0] = U[0]
-    for k in range(1, nrow):
-        cy[k] = cy[k - 1] + D[k - 1] + gy[k - 1] + U[k]
-    for i in insts:
+        if k[0] == scope and k[1] < nrow:
+            gy[k[1]] += v
+    return {"ci": ci, "ri": ri, "L": L, "R": R, "U": U, "D": D, "gx": gx, "gy": gy}
+
+
+def place_axis(low, high, gaps):
+    """Centres of the cells along one axis, and their low and high edges."""
+    centres = [low[0]]
+    for k in range(1, len(low)):
+        centres.append(centres[-1] + high[k - 1] + gaps[k - 1] + low[k])
+    return centres, [centres[k] - low[k] for k in range(len(low))], [centres[k] + high[k] for k in range(len(low))]
+
+
+def group_block(scene: Scene, g: dict, label_w: dict, extra_gx: dict, extra_gy: dict) -> dict:
+    """A compact group has its own small grid, sized by its members alone; seen from the main grid it is one block
+    that sits on the row of its anchor member. Positions are relative to the block's anchor and left edge."""
+    ms = [scene.by_id[m] for m in g["members"]]
+    cols = sorted({m.at[0] for m in ms})
+    rows = sorted({m.at[1] for m in ms})
+    flow = scene.flow
+    gap_x = g.get("gap_x") or flow.data.get("gap_x", GAP_X)
+    gap_y = g.get("gap_y") or flow.data.get("gap_y", GAP_Y)
+    sg = solve_grid(scene, ms, cols, rows, label_w, gap_x, gap_y, [], extra_gx, extra_gy, scope=g["id"], overrides=False)
+    xs, xl, xr = place_axis(sg["L"], sg["R"], sg["gx"])
+    ys, yt, yb = place_axis(sg["U"], sg["D"], sg["gy"])
+    ex = g.get("extra", {})
+    left = xl[0] - GROUP_PAD - ex.get("left", 0)
+    right = xr[-1] + GROUP_PAD + ex.get("right", 0)
+    top = yt[0] - GROUP_PAD - GROUP_TAB - ex.get("up", 0)
+    bottom = yb[-1] + GROUP_PAD + ex.get("down", 0)
+    anchor = scene.by_id[g["anchor"]] if g.get("anchor") in scene.by_id else ms[0]
+    ay = ys[sg["ri"][anchor.at[1]]]
+    return {"g": g, "ms": ms, "sg": sg, "xs": xs, "ys": ys, "xl": xl, "xr": xr, "yt": yt, "yb": yb, "left": left,
+            "width": right - left, "up": ay - top, "down": bottom - ay, "ay": ay, "c0": min(cols), "c1": max(cols),
+            "anchor": anchor}
+
+
+def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
+    extra_gx, extra_gy = extra_gx or {}, extra_gy or {}
+    flow = scene.flow
+    insts = scene.insts
+    ncol = max(i.at[0] for i in insts) + 1
+    nrow = max(i.at[1] for i in insts) + 1
+    blocks = [group_block(scene, g, edge_label_w, extra_gx, extra_gy) for g in scene.groups if g.get("compact")]
+    inner = {m.id for b in blocks for m in b["ms"]}
+    main = [i for i in insts if i.id not in inner]
+    cols, rows = list(range(ncol)), list(range(nrow))
+    mg = solve_grid(scene, main, cols, rows, edge_label_w, flow.data.get("gap_x", GAP_X), flow.data.get("gap_y", GAP_Y),
+                    [g for g in scene.groups if not g.get("compact")], extra_gx, extra_gy)
+    L, R, U, D, gx, gy = mg["L"], mg["R"], mg["U"], mg["D"], mg["gx"], mg["gy"]
+    for b in blocks:   # the block is one wide item on its first column; the columns it spans fold into it
+        c0, c1, r = b["c0"], b["c1"], b["anchor"].at[1]
+        L[c0] = max(L[c0], b["width"] / 2)
+        R[c0] = max(R[c0], b["width"] / 2)
+        for k in range(c0 + 1, c1 + 1):
+            if not any(i.at[0] == k for i in main):
+                L[k] = R[k] = 0.0
+                gx[k - 1] = 0.0
+    for e in scene.edges:   # an arrow between the main grid and the first column of a block keeps room for its label
+        a, b = scene.by_id[e["from"]], scene.by_id[e["to"]]
+        if (a.id in inner) != (b.id in inner) and isinstance(a, Inst) and isinstance(b, Inst):
+            out_, in_ = (b, a) if a.id in inner else (a, b)
+            blk = next(x for x in blocks if in_.id in {m.id for m in x["ms"]})
+            if out_.at[0] == blk["c0"] - 1 and in_.at[0] == blk["c0"]:
+                k = out_.at[0]
+                if e.get("label"):
+                    gx[k] = max(gx[k], edge_label_w.get(id(e), 0) + 70)
+                if e.get("codes"):
+                    gx[k] = max(gx[k], tags_size(len(e["codes"]))[0] + 50)
+    for _ in range(8):   # a block overflows its row freely; a row grows only where the block would touch a node
+        cx, lefts, rights = place_axis(L, R, gx)
+        cy, tops, bots = place_axis(U, D, gy)
+        grown = False
+        for b in blocks:
+            r = b["anchor"].at[1]
+            x1 = cx[b["c0"]] - b["width"] / 2
+            x2 = x1 + b["width"]
+            for i in main:
+                ix1 = cx[i.at[0]] - max(i.w / 2 + i.ext["left"], i.hover)
+                ix2 = cx[i.at[0]] + max(i.w / 2 + i.ext["right"], i.hover)
+                if ix2 <= x1 or ix1 >= x2:
+                    continue
+                iy1 = cy[i.at[1]] + i.dy - i.h / 2 - i.ext["up"]
+                iy2 = cy[i.at[1]] + i.dy + i.h / 2 + i.ext["down"]
+                top, bottom = cy[r] - b["up"], cy[r] + b["down"]
+                if i.at[1] < r and iy2 + GAP_Y / 2 > top:
+                    U[r] += iy2 + GAP_Y / 2 - top
+                    grown = True
+                elif i.at[1] > r and iy1 - GAP_Y / 2 < bottom:
+                    D[r] += bottom - (iy1 - GAP_Y / 2)
+                    grown = True
+        if not grown:
+            break
+    for i in main:
         i.cx, i.cy = cx[i.at[0]], cy[i.at[1]] + i.dy
-    lefts = [cx[k] - L[k] for k in range(ncol)]
-    rights = [cx[k] + R[k] for k in range(ncol)]
-    tops = [cy[k] - U[k] for k in range(nrow)]
-    bots = [cy[k] + D[k] for k in range(nrow)]
     scene.mapper = lambda col, row: (_frac(col, cx, lefts, rights, GAP_X), _frac(row, cy, tops, bots, GAP_Y))
     scene.gaps_x = [(rights[k], lefts[k + 1]) for k in range(ncol - 1)]
     scene.gaps_y = [(bots[k], tops[k + 1]) for k in range(nrow - 1)]
+    scene.gap_keys_x = [(None, k) for k in range(ncol - 1)]
+    scene.gap_keys_y = [(None, k) for k in range(nrow - 1)]
+    for b in blocks:
+        r = b["anchor"].at[1]
+        x0 = cx[b["c0"]] - b["width"] / 2 - b["left"]
+        dy = cy[r] - b["ay"]
+        sg = b["sg"]
+        for m in b["ms"]:
+            m.cx, m.cy = x0 + b["xs"][sg["ci"][m.at[0]]], dy + b["ys"][sg["ri"][m.at[1]]]
+        gid = b["g"]["id"]
+        for k in range(len(b["xs"]) - 1):
+            scene.gaps_x.append((x0 + b["xr"][k], x0 + b["xl"][k + 1]))
+            scene.gap_keys_x.append((gid, k))
+        for k in range(len(b["ys"]) - 1):
+            scene.gaps_y.append((dy + b["yb"][k], dy + b["yt"][k + 1]))
+            scene.gap_keys_y.append((gid, k))
 
 
 def _frac(f: float, centres, lows, highs, gap):
@@ -824,6 +986,12 @@ def _frac(f: float, centres, lows, highs, gap):
     return highs[k] + q * (lows[k + 1] - highs[k])
 
 
+def hop_gap(scene: Scene, label_w: dict, k: int) -> float:
+    """Space between step k and step k+1 of a scenario: room for the label and for the tags of the arrow."""
+    codes = scene.edges[k].get("codes") if k < len(scene.edges) else None
+    return max(GAP_X, label_w.get(k, 0) + 80, tags_size(len(codes))[0] + 50 if codes else 0)
+
+
 def layout_rows(scene: Scene, label_w: dict, max_w: int = 1800, max_n: int = 5):
     """Left to right, wrapping into rows; used for scenario paths."""
     insts = scene.insts
@@ -831,7 +999,7 @@ def layout_rows(scene: Scene, label_w: dict, max_w: int = 1800, max_n: int = 5):
     width = 0.0
     for idx, i in enumerate(insts):
         iw = max(i.w + i.ext["left"] + i.ext["right"], 2 * i.hover)
-        gap = max(GAP_X, label_w.get(idx - 1, 0) + 80) if rows[-1] else 0
+        gap = hop_gap(scene, label_w, idx - 1) if rows[-1] else 0
         if rows[-1] and (width + gap + iw > max_w or len(rows[-1]) >= max_n):
             rows.append([])
             width = 0.0
@@ -852,7 +1020,7 @@ def layout_rows(scene: Scene, label_w: dict, max_w: int = 1800, max_n: int = 5):
         for n, i in enumerate(row):
             idx = insts.index(i)
             if n:
-                gap = max(GAP_X, label_w.get(idx - 1, 0) + 80)
+                gap = hop_gap(scene, label_w, idx - 1)
                 gaps_x.append((x, x + gap))
                 x += gap
             x += max(i.ext["left"] + i.w / 2, i.hover)
@@ -1293,7 +1461,8 @@ def draw_node(cv: Canvas, inst: Inst, image_b64: str | None) -> str:
     fill, stroke = CARD[t]
     title = inst.title or ("End" if t in END_TYPES else "")
     value = f"<b>{h(title)}</b>" + (f"<br>{h(inst.text)}" if inst.text else "")
-    return cv.vertex(f"rounded=1;arcSize=8;html=1;fillColor={fill};strokeColor={stroke};strokeWidth=3;fontSize=17;"
+    dash = "dashed=1;dashPattern=8 6;" if t == "return" else ""
+    return cv.vertex(f"rounded=1;arcSize=8;html=1;fillColor={fill};strokeColor={stroke};strokeWidth=3;fontSize=17;{dash}"
                      f"fontColor={C_TEXT};whiteSpace=wrap;align=center;verticalAlign=middle;", x1, y1, w, hh, value)
 
 
@@ -1316,24 +1485,27 @@ def draw_note(cv: Canvas, owner_id: str, owner_rect, rect, text: str):
     cv.edge(DOTTED, owner_id, nid, [a, b])
 
 
+def draw_tags(cv: Canvas, codes: list, x: float, y: float, per: int):
+    for n, code in enumerate(codes):
+        r, c = divmod(n, per)
+        cv.vertex(f"rounded=1;arcSize=14;html=1;fillColor=#E4CBFF;strokeColor=#B38AE0;strokeWidth=3;fontSize=17;"
+                  f"fontColor={C_TEXT};", x + c * (TAG_W + 8), y + r * (TAG_H + 8), TAG_W, TAG_H, h(code))
+
+
 def draw_attachments(cv: Canvas, inst: Inst, ids: dict):
     for blk in inst.blocks:
         kind, side, off, bw, bh, payload = blk
         x1, y1, x2, y2 = block_rect(inst, blk)
         if kind == "question":
             align = "left" if side == "right" else "right" if side == "left" else "center"
-            cv.vertex(text_style(FONT, False, align, "middle"), x1, y1, bw, bh, "<br>".join(h(l) for l in wrap(payload, 250, FONT)))
+            cv.vertex(text_style(FONT, False, align, "middle"), x1, y1, bw, bh, "<br>".join(h(l) for l in wrap(payload, QUESTION_W, FONT)))
         elif kind == "note":
             owner = inst.rect
             if inst.type == "pgroup":
                 owner = (owner[0], owner[1] - GROUP_TAB, owner[2], owner[3])
             draw_note(cv, ids[inst.id], owner, (x1, y1, x2, y2), payload)
         else:
-            per = 2
-            for n, code in enumerate(payload):
-                r, c = divmod(n, per)
-                cv.vertex(f"rounded=1;arcSize=14;html=1;fillColor=#E4CBFF;strokeColor=#B38AE0;strokeWidth=3;fontSize=17;"
-                          f"fontColor={C_TEXT};", x1 + c * (TAG_W + 8), y1 + r * (TAG_H + 8), TAG_W, TAG_H, h(code))
+            draw_tags(cv, payload, x1, y1, 2)
 
 
 def edge_style(kind, a, b, p0, p1):
@@ -1376,9 +1548,20 @@ def place_label(scene: Scene, e, all_edges, taken: list, rects: list):
                     shared += 1
         segs.append((shared, (0 if horiz else 1, -length), length >= need, k))
     best = None
-    for shared, neg, ok, k in sorted(segs, key=lambda s: (not s[2], s[0], s[1])):
+    src = scene.by_id[e["from"]]
+    branches = sum(1 for o in all_edges if o["from"] == e["from"]) > 1
+    # an exit of a diamond is named where it starts: the first segment that has room for the label
+    near_start = src.type in ("decision", "merge") and branches
+    order = (lambda s: (not s[2], s[0], s[3])) if near_start else (lambda s: (not s[2], s[0], s[1]))
+    for shared, neg, ok, k in sorted(segs, key=order):
         (xa, ya), (xb, yb) = pts[k], pts[k + 1]
         cx, cy = (xa + xb) / 2, (ya + yb) / 2
+        if near_start and k == 0:
+            length = abs(xa - xb) + abs(ya - yb)
+            t = min(length / 2, (lw / 2 if abs(ya - yb) < 0.5 else lh / 2) + 40)
+            horiz = abs(ya - yb) < 0.5
+            cx = xa + ((t if xb > xa else -t) if horiz else 0)
+            cy = ya + (0 if horiz else (t if yb > ya else -t))
         r = (cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2)
         if any(_hit(r, q, 4) for q in rects) or any(_hit(r, q, 2) for q in taken):
             continue
@@ -1392,6 +1575,40 @@ def place_label(scene: Scene, e, all_edges, taken: list, rects: list):
         best = (cx, cy, (cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2))
     taken.append(best[2])
     return best[0], best[1], lw, lh
+
+
+def place_tags(e, all_edges, taken: list, rects: list):
+    """Beside the arrow that produces them: the block of code tags, on the side of the longest segment that is free
+    (right or left of a vertical line, above or below a horizontal one), centred on it."""
+    codes = e.get("codes")
+    if not codes:
+        return None
+    bw, bh = tags_size(len(codes))
+    pts = e["pts"]
+    segs = []
+    for k in range(len(pts) - 1):
+        (xa, ya), (xb, yb) = pts[k], pts[k + 1]
+        segs.append((abs(xa - xb) + abs(ya - yb), k))
+    first = None
+    for length, k in sorted(segs, reverse=True):
+        (xa, ya), (xb, yb) = pts[k], pts[k + 1]
+        cx, cy = (xa + xb) / 2, (ya + yb) / 2
+        if abs(xa - xb) < 0.5:   # vertical line: beside it
+            cands = [(cx + 20, cy - bh / 2), (cx - 20 - bw, cy - bh / 2)]
+        else:
+            cands = [(cx - bw / 2, cy - 20 - bh), (cx - bw / 2, cy + 20)]
+        for x, y in cands:
+            r = (x, y, x + bw, y + bh)
+            first = first or r
+            if any(_hit(r, q, 4) for q in rects) or any(_hit(r, q, 4) for q in taken):
+                continue
+            if any(_seg_in_rect(o, (r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 6)) for o in all_edges):
+                continue
+            taken.append(r)
+            return r
+    if first:
+        taken.append(first)
+    return first
 
 
 def _seg_in_rect(edge, r) -> bool:
@@ -1454,11 +1671,12 @@ def lay_out_and_route(scene: Scene):
             return
         widened = False
         for axis, coord in scene.forced:
-            gaps, extra = (scene.gaps_x, extra_gx) if axis == "v" else (scene.gaps_y, extra_gy)
-            for k, (lo, hi) in enumerate(gaps):
+            gaps, keys, extra = ((scene.gaps_x, scene.gap_keys_x, extra_gx) if axis == "v"
+                                 else (scene.gaps_y, scene.gap_keys_y, extra_gy))
+            for (lo, hi), key in zip(gaps, keys):
                 if lo - 1 <= coord <= hi + 1:
-                    if extra.get(k, 0) < 8 * LANE and not (extra.get(("done", k))):
-                        extra[k] = extra.get(k, 0) + LANE
+                    if extra.get(key, 0) < 8 * LANE:
+                        extra[key] = extra.get(key, 0) + LANE
                         widened = True
                     break
         if not widened:
@@ -1469,6 +1687,17 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
     cv = Canvas()
     insts = scene.insts
     lay_out_and_route(scene)
+    rects = []
+    for i in insts:
+        x1, y1, x2, y2 = i.rect
+        rects.append((x1, y1 - (GROUP_TAB if i.type == "pgroup" else 0), x2, y2))
+        rects.extend(block_rect(i, blk) for blk in i.blocks)
+    for g in scene.groups:
+        if g.get("note_rect"):
+            rects.append(g["note_rect"])
+    taken: list = []
+    label_pos = {id(e): place_label(scene, e, scene.edges, taken, rects) for e in scene.edges}
+    tag_pos = {id(e): place_tags(e, scene.edges, taken, rects) for e in scene.edges}
     # bounding box
     xs1 = [min(i.rect[0] - i.ext["left"], i.cx - i.hover) for i in insts]
     ys1 = [i.rect[1] - i.ext["up"] for i in insts]
@@ -1483,6 +1712,9 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
     for e in scene.edges:
         for x, y in e["pts"]:
             xs1.append(x - 30); xs2.append(x + 30); ys1.append(y - 30); ys2.append(y + 30)
+        r = tag_pos[id(e)]
+        if r:
+            xs1.append(r[0]); ys1.append(r[1]); xs2.append(r[2]); ys2.append(r[3])
     margin = 80
     fx, fy = min(xs1) - margin, min(ys1) - margin
     fw, fh = max(xs2) + margin - fx, max(ys2) + margin - fy
@@ -1507,17 +1739,8 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
     for e in scene.edges:
         a, b = scene.by_id[e["from"]], scene.by_id[e["to"]]
         cv.edge(edge_style(e["kind"], a, b, e["_p0"], e["_p1"]), ids[a.id], ids[b.id], e["pts"])
-    rects = []
-    for i in insts:
-        x1, y1, x2, y2 = i.rect
-        rects.append((x1, y1 - (GROUP_TAB if i.type == "pgroup" else 0), x2, y2))
-        rects.extend(block_rect(i, blk) for blk in i.blocks)
-    for g in scene.groups:
-        if g.get("note_rect"):
-            rects.append(g["note_rect"])
-    taken: list = []
     for e in scene.edges:
-        pos = place_label(scene, e, scene.edges, taken, rects)
+        pos = label_pos[id(e)]
         if pos:
             cx, cy, lw, lh = pos
             fill = C_BG
@@ -1526,6 +1749,9 @@ def render_scene(scene: Scene, title_text: str) -> tuple[str, int, int]:
                 if gx1 < cx < gx2 and gy1 < cy < gy2:
                     fill = C_GROUP
             cv.vertex(text_style(17, False, "center", "middle", fill=fill), cx - lw / 2, cy - lh / 2, lw, lh, h(e["label"]))
+        r = tag_pos[id(e)]
+        if r:
+            draw_tags(cv, e["codes"], r[0], r[1], EDGE_TAGS_PER_ROW)
     for i in insts:
         draw_attachments(cv, i, ids)
     for g in scene.groups:
@@ -1551,7 +1777,9 @@ def build_flow_scene(flow: Flow, no_screens: bool) -> Scene:
         scene.add(inst)
     for gid, g in flow.groups.items():
         gd = {"id": gid, "title": g.get("title", gid), "members": list(g.get("nodes", [])),
-              "parallel": bool(g.get("parallel")), "extra": {}, "rect": None}
+              "parallel": bool(g.get("parallel")), "extra": {}, "rect": None,
+              "compact": bool(g.get("compact")), "anchor": g.get("anchor"),
+              "gap_x": g.get("gap_x"), "gap_y": g.get("gap_y")}
         if g.get("note"):
             side = SIDE_KEY.get(g.get("note_at", "below"), "down")
             bw, bh = note_size(g["note"])
@@ -1564,7 +1792,8 @@ def build_flow_scene(flow: Flow, no_screens: bool) -> Scene:
         if e.get("hidden"):
             continue
         ed = {"from": e["from"], "to": e["to"], "label": e.get("label", ""), "kind": flow.kind(ei),
-              "exit": e.get("exit"), "entry": e.get("entry"), "via": e.get("via")}
+              "exit": e.get("exit"), "entry": e.get("entry"), "via": e.get("via"),
+              "codes": list(e.get("codes") or [])}
         scene.edges.append(ed)
         label_w[id(ed)] = tw(ed["label"], 17) if ed["label"] else 0
     plan_sides(scene)
@@ -1579,7 +1808,8 @@ def build_path_scene(flow: Flow, pid: str, no_screens: bool) -> Scene:
     sw = flow.screen_width
     sh = int(round(sw * flow.ratio()))
     steps = [s for s in p["steps"] if flow.ntype(s) != "merge"]
-    hops = [flow.chain_style(flow.resolve(a, b)) for a, b in zip(steps, steps[1:])]
+    chains = [flow.resolve(a, b) for a, b in zip(steps, steps[1:])]
+    hops = [flow.chain_style(c) for c in chains]
     overrides = p.get("images") or {}
     code_over = p.get("codes") or {}
     for k, nid in enumerate(steps):
@@ -1601,7 +1831,7 @@ def build_path_scene(flow: Flow, pid: str, no_screens: bool) -> Scene:
                 inst.codes = list(code_over.get(nid, n.get("codes", [])))
             elif k >= len(hops) or hops[k][1] != "fail":
                 inst.codes = []
-            elif nid in code_over:
+            elif nid in code_over and n.get("codes"):
                 inst.codes = list(code_over[nid])
         inst.question_at = "above"
         inst.codes_at = "below"
@@ -1612,8 +1842,12 @@ def build_path_scene(flow: Flow, pid: str, no_screens: bool) -> Scene:
         scene.add(inst)
     label_w = {}
     for k, (label, kind) in enumerate(hops):
+        # the codes the arrow produces; the scenario may name the ones it takes
+        codes = flow.chain_codes(chains[k])
+        if codes and steps[k] in code_over:
+            codes = [c for c in code_over[steps[k]] if c in codes] or list(code_over[steps[k]])
         scene.edges.append({"from": scene.insts[k].id, "to": scene.insts[k + 1].id, "label": label, "kind": kind,
-                            "exit": None, "entry": None, "via": None})
+                            "exit": None, "entry": None, "via": None, "codes": codes})
         label_w[k] = tw(label, 17) if label else 0
 
     def layout(gx, gy):

@@ -50,7 +50,7 @@ A small complete flow (no images) is in `examples/sign-in/flow.json`.
 | `edges` | List of arrows. |
 | `groups` | Object keyed by group id (optional). |
 | `paths` | Object keyed by scenario id (optional, but `check` reports every edge no scenario walks). |
-| `gap_x`, `gap_y` | Optional space in px between columns and rows (default 120). Lower `gap_x` to make a wide flow more compact; lanes need about 90 at least. |
+| `gap_x`, `gap_y` | Optional space in px between columns and rows (default 100 and 90). The defaults are already tight: a labelled arrow, a question or a code block widens its own gap, so don't set these unless one flow needs more air; lanes need about 90 at least. |
 | `col_gaps`, `row_gaps` | Optional `{"9": 300}`: minimum space in px after that column or row. Corridors already widen by themselves when arrows need lanes; use this only for room the engine can't know about. |
 
 ## Nodes
@@ -69,6 +69,7 @@ A small complete flow (no images) is in `examples/sign-in/flow.json`.
 | `component` | Teal card for a system or SDK piece (file window, clipboard). |
 | `step` | Grey card for an internal step with no screen. |
 | `end_ok` / `end_bad` | Green / red end card. |
+| `return` | Dashed grey connector card: a pointer to a place drawn elsewhere, instead of a long arrow. `title` says where (`Back to Settings`, `Goes to Connect`), `text` says what stays the same or what the action produced. It ends the drawing of its branch; add a `hidden` edge from it to the target so scenarios can go on. Use it for returns that do not end the flow (a cancel, an action that leaves the user on the same screen), keeping green and red ends for the real end of the flow and for failures. |
 
 Fields (all optional except `type` and `at`):
 
@@ -79,7 +80,7 @@ Fields (all optional except `type` and `at`):
 | `text` | Second line of a card. |
 | `shows` | List of what a screen or dialog contains. Drawn as bullets in the placeholder and listed by `screens`. |
 | `image` | PNG path relative to the JSON. Without it, or with `--no-screens`, a placeholder with the same size is drawn. |
-| `codes` | Error codes, drawn as small purple tags beside the node. Put them on the **screen or dialog that shows the error**, not on the decision that detects it: several codes can lead to the same screen. In scenario images a screen shows its codes whenever the scenario reaches it, and the path's `codes` choose which ones. On a decision (other node types) the tags appear only when the scenario takes a `fail` arrow out of it. |
+| `codes` | Error codes, drawn as small purple tags beside the node. Use it for codes that belong to one screen or dialog. Codes that several screens can show belong on the arrow that produces them (`codes` on an edge, below), shown once. In scenario images a screen shows its codes whenever the scenario reaches it, and the path's `codes` choose which ones. On a decision (other node types) the tags appear only when the scenario takes a `fail` arrow out of it. |
 | `codes_at` | Where the tags go: `below` (default), `above`, `left`, `right`. Keep the side free of arrows. |
 | `question` | Text beside a decision, the question the user or the system answers. |
 | `question_at` | `above` (default), `below`, `left`, `right`. |
@@ -96,6 +97,7 @@ Fields (all optional except `type` and `at`):
 | `label` | Short text on the arrow. Use the button name when the user triggers it, or the answer (`Yes`, `No`) after a decision. |
 | `kind` | `normal` (grey), `ok` (green), `fail` (red), `special` (purple), `restart` (grey, dashed: goes back to the start from outside the flow). Without `kind`, the arrows of a decision whose label is a plain yes (`Yes`, `Sim`) or no (`No`, `Não`) are green and red. A `kind` you write always wins. |
 | `via` | Points `[column, row]` the line must pass through. Fractions are allowed: `[9, 2.5]` is the corridor between rows 2 and 3, `[14.5, 2]` the corridor right of column 14. |
+| `codes` | Error codes this arrow produces, drawn once as purple tags beside it: put them on the red arrow from the `OK?` diamond to the decision that follows, so it reads "this line produces these errors" instead of repeating the list under every error screen. A scenario draws only the ones its path names (`codes` of the path, keyed by the node the arrow leaves) or all of them. `check` warns when two screens carry the same list. |
 | `hidden` | `true`: the edge exists for scenarios and checks but is not drawn. Use it for "back on the same screen" returns that would only add a loop to the picture. |
 
 ### Gathering and splitting
@@ -107,6 +109,11 @@ the node feeds with one arrow (a hub that leads to "Save" and "Copy" through one
 and "Clear" through another, and straight to the end). `check` prints a warning, not an error, naming
 any node that has more than two arrows arriving or more than three leaving (drawn arrows only; `hidden`
 ones don't count).
+
+A diamond (decision or merge) with more than one exit labels **every** exit (an arrow that goes into an end node needs no label): `check` warns about an exit
+with no `label`. The only exception is the green and red exit of an `OK?` diamond (a decision with a `label`),
+whose colour is the label. To split one choice among four actions, send the extra ones through a second diamond
+and name the arrow that leads to it (`Save or copy`).
 
 Without `via` the router finds an orthogonal path around the nodes, keeping crossings and bends to a
 minimum. Every arrow gets its own line:
@@ -132,6 +139,8 @@ minimum. Every arrow gets its own line:
 
 A light box with a tab, drawn behind its nodes. Actions available from the same screen go in one
 group, and all of them end in a single `merge` node inside it, which has the one return arrow.
+
+A group with `"compact": true` and an `"anchor"` (the id of one of its nodes) lays its own members out in a small grid of its own, so its rows and columns are sized by its members alone and not by the tall screens that share their `at` rows in the main grid. The `at` of its members only say how they sit in relation to each other; the box is put in the main grid on the row of the anchor, starting at the column of its first member (the columns it spans must hold nothing else). Optional `gap_x` and `gap_y` of the group tighten it further.
 
 A group can be the end of an arrow (`{"from": "loading", "to": "par"}`): the arrow reaches the box once
 and, with `{"from": "par", "to": "check"}`, leaves it once. For `check`, an arrow into a group goes to
@@ -159,12 +168,12 @@ A group may also have a `note` and `note_at`, like a node.
 
 - `steps`: node ids in order (or the id of a parallel group). A path starts where the scenario needs it: from `start` only when the
   opening matters, otherwise from the screen where the user already is. Merges may be omitted: the
-  script follows the edge through them and keeps the label and colour. A node can appear twice.
+  script follows the edge through them and keeps the colour and the last label on the way (the most specific: `Save or copy` then `Save` shows `Save`). A node can appear twice.
 - `images`: a different image for a node in this scenario. When the node appears more than once, a list
   gives one image per appearance, in order (`null` keeps the node's own image). Use it to show the data
   the scenario talks about, not a generic screen.
-- `codes`: the codes to show on a node whose `fail` edge the scenario takes (default: all of the
-  node's codes).
+- `codes`: which codes to show, keyed by the node the failing arrow leaves (default: all the codes of that
+  arrow, or of the decision's own `codes`). A screen's own codes are chosen by the screen's id.
 - `note`: a note attached to the last step of the scenario, beside it, with the dotted line.
 
 ## Commands
@@ -177,7 +186,7 @@ user_flow.py screens flow.json
 ```
 
 `check` exits 1 on errors (unknown references, a step that cannot be reached from a start, a step
-with no way out that is not an end, a decision with fewer than two exits, consecutive steps of a path
+with no way out that is not an end, a decision with fewer than two exits, a `codes` that is not a list, consecutive steps of a path
 with no edge between them, a missing image file, a bad `at`, a `note` node left over from the old format) and lists the edges that no scenario
-goes through, plus the crowding warnings above (they don't change the exit code). `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
+goes through, plus the crowding warnings above, diamond exits with no label and screens that repeat the same codes (they don't change the exit code). `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
 whoever designs the screens.
