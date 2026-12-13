@@ -40,7 +40,7 @@ failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are refer
 | Look before creating | `board.py find [--epic FT-n] [--open] [--title TEXT] [--epics]` |
 | New epic | `board.py epic epic.json --check`, then `board.py epic epic.json` |
 | New item | `board.py item item.json --check`, then `board.py item item.json` |
-| Change an item | `board.py set KTK-n field=value ...` (status, stage, pr, branch, version, blocked, blocked_reason, parent); an epic takes status and summary |
+| Change an item | `board.py set KTK-n field=value ...` (status, stage, pr, branch, version, blocked, blocked_reason, parent, epic — `epic=FT-n` links an existing item to an epic); an epic takes status and summary |
 | Redraw the diagram | `board.py flow FT-n --stages stages.json` |
 | Can the epic close? | `board.py close-check FT-n` (reports only; closing is the user's call) |
 

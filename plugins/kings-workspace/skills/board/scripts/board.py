@@ -25,7 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOLS = ("notion-ntn",)
-SET_FIELDS = {"item": ("status", "stage", "pr", "branch", "version", "blocked", "blocked_reason", "parent"),
+SET_FIELDS = {"item": ("status", "stage", "pr", "branch", "version", "blocked", "blocked_reason", "parent", "epic"),
               "epic": ("status", "summary")}
 RELATIONS = {"epic": "epic", "parent": "item"}  # concept -> kind its human id points to
 TEXT_LIMIT = 1900
