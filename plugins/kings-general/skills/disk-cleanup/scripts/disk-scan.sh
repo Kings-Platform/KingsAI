@@ -185,6 +185,7 @@ scan_unseen() {
 check() {
   local p real
   lsof -w -u "$(id -un)" -Fcn 2>/dev/null >"$WORK/open"
+  ps -axo command= | awk '!/disk-scan\.sh/' >"$WORK/ps"
   for p in "$@"; do
     echo "== $p"
     if [ ! -e "$p" ]; then echo "MISSING"; continue; fi
@@ -197,6 +198,8 @@ check() {
     P="$real" awk '/^c/ { c = substr($0, 2) }
       /^n/ { f = substr($0, 2); if (f == ENVIRON["P"] || index(f, ENVIRON["P"] "/") == 1) u[c] = 1 }
       END { for (c in u) print "IN USE by " c }' "$WORK/open"
+    # A script that already loaded its files keeps none open: look at the command lines too.
+    P="$real/" awk 'index($0, ENVIRON["P"]) { n++ } END { if (n) print "IN USE by " n " running command(s) started from it" }' "$WORK/ps"
     if [ -d "$p" ]; then
       git_state "$p" && echo
       # Clones inside the folder with work that would go with it.
