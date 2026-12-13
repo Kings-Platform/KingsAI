@@ -42,6 +42,9 @@ Present, in this order:
 4. **The Mermaid flow**
 5. **Open questions** from the agent, and any duplicate found on the board
 
+**The review is never skipped**, not even when the user says "no need to show me": a wrong breakdown
+becomes many wrong cards on a shared board. Show it short and wait for the ok.
+
 Change and show again until the user approves. An approval covers **this breakdown**; a changed
 one needs a new ok.
 
