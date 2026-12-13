@@ -248,6 +248,13 @@ class SetTests(unittest.TestCase):
             "Parent": {"relation": [{"id": "item-8"}]}})
         self.assertTrue(out.startswith("~  KTK-7 | Thing"))
 
+    def test_set_epic_links_an_existing_item(self):
+        fake = self.fake()
+        code, out = run(fake, "set", "KTK-7", "epic=FT-1")
+        self.assertEqual(code, 0, out)
+        _, _, body = next(c for c in fake.calls if c[0] == "PATCH")
+        self.assertEqual(list(body["properties"].values()), [{"relation": [{"id": "epic-1"}]}])
+
     def test_unchanged_is_skipped(self):
         fake = self.fake()
         code, out = run(fake, "set", "KTK-7", "status=Backlog")
