@@ -26,6 +26,8 @@ The terms are the user's business and nothing else's:
 - In chat, refer to them as "the terms you gave" and report **counts**, never titles, URLs or
   the terms themselves. Skipped false positives are described by kind ("a news article that
   only mentions it"), not by name.
+- It holds **even when the user asks for the list** ("tell me every title you removed"): the chat is
+  kept too, so the list would recreate what they wanted gone. Say that, and offer the counts.
 
 ## 1. Resolve
 
