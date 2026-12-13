@@ -30,10 +30,10 @@ pieces fit.
 
 | Plugin | Scope | Documentation |
 |---|---|---|
-| [`kings-core`](plugins/kings-core/) | Any project: living docs, style review, code review rounds, new demands, user flows, README style, Figma files | [wiki](https://github.com/Kings-Platform/KingsAI/wiki/kings-core) |
+| [`kings-core`](plugins/kings-core/) | Any project: living docs, style review, code review rounds, new demands, README style, Figma files | [wiki](https://github.com/Kings-Platform/KingsAI/wiki/kings-core) |
 | [`kings-general`](plugins/kings-general/) | General-purpose utilities, outside any project or workflow: site icons, handing design work to OpenDesign, remote Claude Code sessions, handling Notion pages, databases and automations, reading and editing Strava activities, clearing chosen items from Chrome history | [wiki](https://github.com/Kings-Platform/KingsAI/wiki/kings-general) |
 | [`kings-swift`](plugins/kings-swift/) | Swift and iOS: code style and unit tests, driven by the `SWIFT_STYLE_GUIDE` and `SWIFT_UNIT_TESTS` named paths | [wiki](https://github.com/Kings-Platform/KingsAI/wiki/kings-swift) |
-| [`kings-workspace`](plugins/kings-workspace/) | The Kings Team, process roles that run a delivery: a TPO that breaks an approved plan into staged cards, and a board keeper that creates and updates them with a flow diagram per epic. Driven by the `KINGS_BOARD` named path | wiki (to write) |
+| [`kings-workspace`](plugins/kings-workspace/) | The Kings Team, process roles that run a delivery: a TPO that breaks an approved plan into staged cards, a board keeper that creates and updates them with a flow diagram per epic, and user flows drawn in draw.io, with one drawing per test scenario. Driven by the `KINGS_BOARD` named path | wiki (to write) |
 | [`kings-career`](https://github.com/Kings-Products/KingsCareer) (own repository, listed here) | Job search as an operation: find roles, screen a posting, apply through an ATS or by email, reach out on LinkedIn, triage the inbox, prepare for interviews — with the human approving what goes out. Driven by the `CAREER_PROFILE` named path | [wiki](https://github.com/Kings-Platform/KingsAI/wiki/kings-career) · [getting started](https://github.com/Kings-Platform/KingsAI/wiki/kings-career-getting-started) |
 
 Company-specific plugins live in their own private marketplaces, installed next to this one.
