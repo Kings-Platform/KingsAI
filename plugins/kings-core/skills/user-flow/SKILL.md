@@ -1,0 +1,78 @@
+---
+name: user-flow
+description: Maps a feature as a user flow and draws it — every screen, decision, backend call, error code, retry and end — from one data file, in a fixed visual style. Works before any prototype exists (screens become labelled frames, ready to brief a designer) and after it (the same drawing with the real screenshots), and draws the path of each BDD test scenario on its own. Use when the user says "draw the flow of this screen", "map this feature before the prototype", "BPMN of this", "which paths does this feature have", "desenha o fluxo", "faz o fluxo dessa tela", "mapeia os caminhos", "fluxo pro designer", "coloca as telas no fluxo", or when test scenarios need to come from the flow. Also checks an existing flow for dead ends and for paths no scenario covers. Not for architecture, class or data diagrams.
+---
+
+# User flow
+
+One JSON file per feature is the source; the drawings are generated from it and never edited by hand.
+A change in the feature is a change in the file, then everything is drawn again.
+
+| Output | Command | For |
+|---|---|---|
+| Flow without screens | `draw --no-screens` | Thinking the feature through before a prototype |
+| Screen list | `screens` | Briefing the designer: each screen, what it shows, how the user gets there |
+| Flow with screens | `draw` | The official version, once images exist |
+| One path per scenario | `paths` | The page of each test scenario |
+| Dead ends, uncovered paths | `check` | Before showing anything |
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/user-flow/scripts/user_flow.py" <command> flow.json --out <folder>
+```
+
+`check` and `screens` take no `--out`.
+
+> [!IMPORTANT]
+> **Needs the [draw.io desktop app](https://github.com/jgraph/drawio-desktop/releases)** to export the
+> images (macOS: `brew install --cask drawio`), and Python 3.10+. Look for it before starting
+> (`/Applications/draw.io.app`, or `drawio` on the PATH). Missing → tell the user at once and offer the
+> install; without it only the editable `.drawio` files come out, with no image to look at.
+
+## 1. Start from the problem, not from the screen
+
+Before any node, write down, from the user, the card or the docs:
+
+1. **The problem the feature solves**, in one sentence. It decides which paths matter most
+2. **The rules** that make the result right (what is included, what is summed, limits)
+3. **What the user does** and what the app answers, failures included
+
+A flow drawn only from the code repeats what the code does and hides what it lacks. Use the code to
+confirm a behaviour or an error code, and tell the user when it differs from the rules. What nobody
+defined is a **question for the user**, all of them at once, never an invented step.
+
+## 2. Write the flow file
+
+Format: [`references/flow-format.md`](references/flow-format.md). Example:
+[`examples/sign-in/flow.json`](examples/sign-in/flow.json). Text in the user's language.
+
+- The happy path is one row, left to right. Errors above, exits and side actions below
+- After a failure, ask **what was on screen**: an empty screen and a screen with data are two paths
+- An action that leaves the user on the same screen returns to the choice; an end is only where the
+  flow is over
+- Actions of the same screen go in one group, with one return
+- Rules go in a note beside the step where they apply; error codes beside the decision that raises them
+- Fill `shows` on **every** screen, even the ones with an image: it is the designer's briefing
+
+## 3. Check, draw, look
+
+Run `check` and fix every error. Draw, then **open the image** and follow each path with your eyes.
+An arrow crossing a node, a label on the wrong line, a path that can't be followed → change `at`,
+`via`, `exit` or `entry` in the file. The style is fixed
+([`references/style.md`](references/style.md)): don't restyle one flow.
+
+Show the user the flow and wait for their ok before writing scenarios from it.
+
+## 4. Scenarios from the paths
+
+Each path that proves something different is one scenario, the ones about the problem in step 1
+first. Add it to `paths` under its id (from the project's own list, when it has one) and run `check`:
+an edge no scenario goes through is a missing scenario, or a path that isn't worth a test. Say which.
+
+A path shows where the user goes, not whether the result is right: rules need scenarios of their own,
+with concrete data, even when they walk the same steps. `note` holds the rule in those.
+
+## 5. Put the screens in
+
+Add `image` to the nodes; placeholders and images have the same size, so nothing moves. Capture from
+the running app with test data, never real customer data. In a scenario, `images` shows **the data that
+scenario talks about**: a generic screen that contradicts the text is worse than a placeholder.

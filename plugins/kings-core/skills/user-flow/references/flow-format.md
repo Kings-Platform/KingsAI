@@ -1,0 +1,148 @@
+# Flow file format
+
+One JSON file describes a flow. Everything else (the drawing, the checks, the scenario images, the
+screen list) is generated from it by `scripts/user_flow.py`.
+
+```json
+{
+  "title": "Flow Demo App - Sign in",
+  "screen_width": 520,
+  "nodes": {
+    "start":  {"type": "start", "title": "Start", "at": [0, 1]},
+    "retry":  {"type": "merge", "at": [1, 1]},
+    "signin": {"type": "screen", "title": "Sign in", "at": [2, 1],
+               "shows": ["Email field", "Password field", "Sign in button"]},
+    "api":    {"type": "backend", "title": "Check credentials", "text": "POST /sessions", "at": [3, 1]},
+    "ok":     {"type": "decision", "label": "OK?", "codes": ["AUTH01"], "at": [4, 1]},
+    "home":   {"type": "screen", "title": "Home", "image": "screens/home.png", "at": [5, 1]},
+    "done":   {"type": "end_ok", "title": "End of flow", "text": "The user is signed in", "at": [6, 1]},
+    "wrong":  {"type": "dialog", "title": "Wrong password", "shows": ["Button: OK"], "at": [4, 0]}
+  },
+  "edges": [
+    {"from": "start", "to": "retry"},
+    {"from": "retry", "to": "signin"},
+    {"from": "signin", "to": "api", "label": "Sign in"},
+    {"from": "api", "to": "ok"},
+    {"from": "ok", "to": "home", "kind": "ok"},
+    {"from": "ok", "to": "wrong", "kind": "fail", "exit": "top", "entry": "bottom"},
+    {"from": "wrong", "to": "retry", "label": "OK", "exit": "left", "entry": "top"},
+    {"from": "home", "to": "done"}
+  ],
+  "groups": {},
+  "paths": {
+    "S-1": {"title": "Valid credentials sign the user in", "steps": ["start", "signin", "api", "ok", "home", "done"]},
+    "S-2": {"title": "Wrong password allows a retry", "steps": ["signin", "api", "ok", "wrong", "signin"],
+            "codes": {"ok": ["AUTH01"]}}
+  }
+}
+```
+
+A small complete flow (no images) is in `examples/sign-in/flow.json`.
+
+## Top level
+
+| Key | Meaning |
+|---|---|
+| `title` | Name of the flow, shown in the tab of the full drawing. |
+| `screen_width` | Width in px of every screen, dialog and loading item. Default 520. The height follows the first image found (default ratio 1080x752), so placeholders and real screenshots have the same size. |
+| `nodes` | Object keyed by node id. |
+| `edges` | List of arrows. |
+| `groups` | Object keyed by group id (optional). |
+| `paths` | Object keyed by scenario id (optional, but `check` reports every edge no scenario walks). |
+| `col_gaps`, `row_gaps` | Optional `{"9": 300}`: extra space in px after that column or row, when a bus of arrows needs room for its labels. |
+
+## Nodes
+
+`type` is one of:
+
+| Type | Drawn as |
+|---|---|
+| `start` | Green circle. One per entry point. |
+| `screen` | A screen the user sees. |
+| `dialog` | A screen dimmed behind a dialog (error, confirmation). |
+| `loading` | A screen in a waiting state. |
+| `decision` | Yellow diamond. |
+| `merge` | Small empty diamond where paths meet. Never drawn in scenario images. |
+| `backend` | Blue card: bold `title`, route in `text`. |
+| `component` | Teal card for a system or SDK piece (file window, clipboard). |
+| `step` | Grey card for an internal step with no screen. |
+| `note` | White card with a rule written in `text`. Not part of the graph. |
+| `end_ok` / `end_bad` | Green / red end card. |
+
+Fields (all optional except `type` and `at`):
+
+| Field | Meaning |
+|---|---|
+| `at` | `[column, row]`, integers. Column widths and row heights come from the largest item, so nothing overlaps. Two nodes cannot share a cell. |
+| `title` | Name. Used in the drawing, the `check` report and the `screens` table. |
+| `text` | Second line of a card, or the body of a note. |
+| `shows` | List of what a screen or dialog contains. Drawn as bullets in the placeholder and listed by `screens`. |
+| `image` | PNG path relative to the JSON. Without it, or with `--no-screens`, a placeholder with the same size is drawn. |
+| `codes` | Error codes, drawn as small purple tags. In scenario images they appear only when the scenario takes a `fail` edge out of the node. |
+| `codes_at` | Where the tags go: `below` (default), `above`, `left`, `right`. Keep the side free of arrows. |
+| `question` | Text beside a decision, the question the user or the system answers. |
+| `question_at` | `above` (default), `below`, `left`, `right`. |
+| `label` | Short text inside a diamond (`OK?`). |
+
+## Edges
+
+| Field | Meaning |
+|---|---|
+| `from`, `to` | Node ids. |
+| `exit`, `entry` | `left`, `right`, `top`, `bottom`: the side where the arrow leaves and arrives. Default: left to right on a row, top to bottom on a column. |
+| `label` | Short text on the arrow. Use the button name when the user triggers it, or the answer (`Yes`, `No`) after a decision. |
+| `kind` | `normal` (grey), `ok` (green), `fail` (red), `special` (purple), `restart` (grey, dashed: goes back to the start from outside the flow). |
+| `via` | Points `[column, row]` the line must pass through. Fractions are allowed: `[9, 2.5]` is the corridor between rows 2 and 3, `[14.5, 2]` the corridor right of column 14. |
+| `hidden` | `true`: the edge exists for scenarios and checks but is not drawn. Use it for "back on the same screen" returns that would only add a loop to the picture. |
+
+Without `via` the router finds an orthogonal path around the nodes, keeping crossings and shared
+stretches to a minimum. Arrows that leave the same node, or reach the same node, with the same line
+style may share a stretch (a bus).
+
+## Groups
+
+```json
+"groups": {"actions": {"title": "Actions with the result on screen", "nodes": ["tab_a", "tab_b", "copy", "back"]}}
+```
+
+A light box with a tab, drawn behind its nodes. Actions available from the same screen go in one
+group, and all of them end in a single `merge` node inside it, which has the one return arrow.
+
+## Paths (scenarios)
+
+```json
+"paths": {
+  "ID-1": {
+    "title": "What the scenario proves",
+    "steps": ["screen_a", "loading", "api", "ok", "screen_b"],
+    "images": {"screen_b": "screens/other.png"},
+    "codes": {"ok": ["NET01"]},
+    "note": "A rule that explains the scenario."
+  }
+}
+```
+
+- `steps`: node ids in order. A path starts where the scenario needs it: from `start` only when the
+  opening matters, otherwise from the screen where the user already is. Merges may be omitted: the
+  script follows the edge through them and keeps the label and colour. A node can appear twice.
+- `images`: a different image for a node in this scenario. When the node appears more than once, a list
+  gives one image per appearance, in order (`null` keeps the node's own image). Use it to show the data
+  the scenario talks about, not a generic screen.
+- `codes`: the codes to show on a node whose `fail` edge the scenario takes (default: all of the
+  node's codes).
+- `note`: a note card added after the last step.
+
+## Commands
+
+```
+user_flow.py check   flow.json
+user_flow.py draw    flow.json --out DIR [--no-screens]
+user_flow.py paths   flow.json --out DIR [--only ID,ID] [--no-screens]
+user_flow.py screens flow.json
+```
+
+`check` exits 1 on errors (unknown references, a step that cannot be reached from a start, a step
+with no way out that is not an end, a decision with fewer than two exits, consecutive steps of a path
+with no edge between them, a missing image file, a bad `at`) and lists the edges that no scenario
+goes through. `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
+whoever designs the screens.
