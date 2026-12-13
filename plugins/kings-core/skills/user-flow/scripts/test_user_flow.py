@@ -321,9 +321,284 @@ class DrawTests(unittest.TestCase):
         for e in scene.edges:
             for (xa, ya), (xb, yb) in zip(e["pts"], e["pts"][1:]):
                 for i in scene.insts:
+                    if i.id in (e["from"], e["to"]):
+                        continue
                     x1, y1, x2, y2 = i.rect
                     hit = min(xa, xb) < x2 - 1 and max(xa, xb) > x1 + 1 and min(ya, yb) < y2 - 1 and max(ya, yb) > y1 + 1
                     self.assertFalse(hit, f"{e['from']}->{e['to']} crosses {i.id}")
+
+
+def segments(edge):
+    p = edge["pts"]
+    return list(zip(p, p[1:]))
+
+
+def parallel_runs(scene, min_gap=22):
+    """Pairs of arrows whose parallel stretches overlap and sit closer than min_gap (identical lines included),
+    leaving out arrows of one colour that end at the same port: they may join right before it."""
+    bad = []
+    for n, e1 in enumerate(scene.edges):
+        for e2 in scene.edges[n + 1:]:
+            joined = (e1["to"] == e2["to"] and e1["kind"] == e2["kind"]
+                      and e1.get("_entry_key") == e2.get("_entry_key"))
+            for (a, b) in segments(e1):
+                for (c, d) in segments(e2):
+                    for axis in (0, 1):
+                        o = 1 - axis  # axis 0: vertical stretches (same x), compare x and overlap in y
+                        if abs(a[axis] - b[axis]) < .5 and abs(c[axis] - d[axis]) < .5:
+                            overlap = min(max(a[o], b[o]), max(c[o], d[o])) - max(min(a[o], b[o]), min(c[o], d[o]))
+                            gap = abs(a[axis] - c[axis])
+                            if overlap > 1 and gap < min_gap and not (joined and gap < .5):
+                                bad.append((e1["from"], e1["to"], e2["from"], e2["to"], gap))
+    return bad
+
+
+def dense_flow(n=7):
+    """n arrows from a column of cards to a column of cards in reverse order: they all cross one corridor."""
+    nodes = {"start": {"type": "start", "at": [0, 0]}}
+    edges = [{"from": "start", "to": "a0"}]
+    for k in range(n):
+        nodes[f"a{k}"] = {"type": "step", "title": f"A{k}", "at": [1, k]}
+        nodes[f"b{k}"] = {"type": "end_ok", "title": f"B{k}", "at": [3, k]}
+        edges.append({"from": f"a{k}", "to": f"b{n - 1 - k}", "exit": "right", "entry": "left"})
+        if k:
+            edges.append({"from": "a0", "to": f"a{k}", "exit": "bottom", "entry": "top"} if False else
+                         {"from": f"a{k - 1}", "to": f"a{k}", "exit": "bottom", "entry": "top"})
+    return {"title": "Dense", "nodes": nodes, "edges": edges, "paths": {}}
+
+
+class ArrowTests(unittest.TestCase):
+    def test_yes_no_are_green_and_red_after_a_decision(self):
+        d = base_data()
+        d["edges"][3] = {"from": "d", "to": "done", "label": "Sim"}
+        d["edges"][4] = {"from": "d", "to": "err", "label": "Não."}
+        flow = make_flow(d)
+        self.assertEqual([flow.kind(3), flow.kind(4)], ["ok", "fail"])
+        for yes, no in (("Yes", "No"), ("yes", "NO"), ("sim", "nao")):
+            d["edges"][3]["label"], d["edges"][4]["label"] = yes, no
+            flow = make_flow(d)
+            self.assertEqual([flow.kind(3), flow.kind(4)], ["ok", "fail"])
+
+    def test_explicit_kind_wins_and_other_labels_stay_grey(self):
+        d = base_data()
+        d["edges"][3] = {"from": "d", "to": "done", "label": "Yes", "kind": "normal"}
+        d["edges"][4] = {"from": "d", "to": "err", "label": "No, cancel"}
+        d["edges"][2]["label"] = "No"          # not after a decision: stays grey
+        flow = make_flow(d)
+        self.assertEqual([flow.kind(2), flow.kind(3), flow.kind(4)], ["normal", "normal", "normal"])
+        d["edges"][4]["kind"] = "special"
+        self.assertEqual(make_flow(d).kind(4), "special")
+
+    def test_scenarios_use_the_default_colour_and_codes_follow_the_failure(self):
+        d = base_data()
+        d["nodes"]["d"]["codes"] = ["E1"]
+        d["edges"][3] = {"from": "d", "to": "done", "label": "Yes"}
+        d["edges"][4] = {"from": "d", "to": "err", "label": "No"}
+        flow = make_flow(d)
+        ok = uf.build_path_scene(flow, "T-1", True)
+        bad = uf.build_path_scene(flow, "T-2", True)
+        self.assertEqual([e["kind"] for e in ok.edges], ["normal", "normal", "ok"])
+        self.assertEqual(next(i for i in ok.insts if i.nid == "d").codes, [])
+        self.assertEqual([e["kind"] for e in bad.edges], ["normal", "fail", "normal"])
+        self.assertEqual(next(i for i in bad.insts if i.nid == "d").codes, ["E1"])
+
+    def test_arrows_on_one_side_leave_from_separate_points(self):
+        d = base_data()
+        d["nodes"]["x"] = {"type": "step", "title": "X", "at": [4, 1]}
+        d["nodes"]["y"] = {"type": "step", "title": "Y", "at": [4, 2]}
+        d["edges"] += [{"from": "d", "to": "x", "exit": "right", "entry": "left"},
+                       {"from": "d", "to": "y", "exit": "right", "entry": "left"},
+                       {"from": "x", "to": "done"}, {"from": "y", "to": "done"}]
+        scene = uf.build_flow_scene(make_flow(d), True)
+        uf.render_scene(scene, "t")
+        starts = [e["_p0"] for e in scene.edges if e["from"] == "d" and e["_ex"] == "right"]
+        self.assertEqual(len(starts), 3)
+        self.assertEqual(len(set(starts)), 3)
+        ys = sorted(p[1] for p in starts)
+        self.assertTrue(all(b - a >= uf.PORT - 0.5 for a, b in zip(ys, ys[1:])))
+
+    def test_same_colour_arrows_into_one_node_share_a_port_and_other_colours_do_not(self):
+        d = base_data()
+        d["nodes"]["x"] = {"type": "step", "title": "X", "at": [0, 2]}
+        d["nodes"]["y"] = {"type": "step", "title": "Y", "at": [0, 3]}
+        d["edges"] += [{"from": "s", "to": "x"}, {"from": "x", "to": "m", "exit": "right", "entry": "left"},
+                       {"from": "d", "to": "y"}, {"from": "y", "to": "m", "exit": "right", "entry": "left", "kind": "fail"}]
+        scene = uf.build_flow_scene(make_flow(d), True)
+        uf.render_scene(scene, "t")
+        left = {e["from"]: e["_p1"] for e in scene.edges if e["to"] == "m" and e["_en"] == "left"}
+        self.assertEqual(set(left), {"start", "x", "y"})
+        self.assertEqual(left["start"], left["x"])      # both grey: they join right before the merge
+        self.assertNotEqual(left["start"], left["y"])   # red: its own point
+
+    def test_a_busy_corridor_is_widened_and_lanes_keep_their_distance(self):
+        flow = make_flow(dense_flow(7))
+        scene = uf.build_flow_scene(flow, True)
+        uf.render_scene(scene, "t")
+        self.assertEqual(scene.forced, [])
+        self.assertEqual(parallel_runs(scene), [])
+
+    def test_a_corridor_where_arrows_had_to_share_a_line_is_widened(self):
+        scene = uf.build_flow_scene(make_flow(base_data()), True)
+        calls, widths = [], []
+        real_layout, real_route = scene.layout_fn, uf.route_scene
+
+        def layout(gx, gy):
+            calls.append((dict(gx), dict(gy)))
+            real_layout(gx, gy)
+            widths.append(scene.gaps_x[0][1] - scene.gaps_x[0][0])
+
+        def route(sc):
+            real_route(sc)
+            lo, hi = sc.gaps_x[0]
+            sc.forced = [("v", (lo + hi) / 2)] if len(calls) == 1 else []
+
+        scene.layout_fn = layout
+        uf.route_scene = route
+        try:
+            uf.lay_out_and_route(scene)
+        finally:
+            uf.route_scene = real_route
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1][0], {0: uf.LANE})
+        self.assertAlmostEqual(widths[1] - widths[0], uf.LANE)
+
+    def test_real_flows_have_no_arrows_on_top_of_each_other(self):
+        flow = uf.Flow.load(EXAMPLE)
+        scene = uf.build_flow_scene(flow, True)
+        uf.render_scene(scene, "t")
+        self.assertEqual(parallel_runs(scene), [])
+        for pid in flow.paths:
+            sc = uf.build_path_scene(flow, pid, True)
+            uf.render_scene(sc, "t")
+            self.assertEqual(parallel_runs(sc), [], pid)
+
+
+class NoteTests(unittest.TestCase):
+    def test_a_note_belongs_to_a_step_and_is_joined_by_a_dotted_line(self):
+        d = base_data()
+        d["nodes"]["s"]["note"] = "Rule: three tries."
+        xml, _, _ = uf.render_scene(uf.build_flow_scene(make_flow(d), True), "t")
+        root, ids = parse(xml)
+        values = [c.get("value") for c in root.iter("mxCell")]
+        self.assertIn("Rule: three tries.", values)
+        dotted = [c for c in root.iter("mxCell") if "dashPattern=2 4" in (c.get("style") or "")]
+        self.assertEqual(len(dotted), 1)
+        self.assertIn(dotted[0].get("source"), ids)
+        self.assertIn(dotted[0].get("target"), ids)
+
+    def test_a_note_node_is_refused(self):
+        d = base_data()
+        d["nodes"]["n"] = {"type": "note", "text": "loose", "at": [5, 5]}
+        self.assertTrue(any("'note' is no longer a node type" in e for e in errors_of(d)))
+
+    def test_the_note_never_overlaps_a_neighbour(self):
+        d = base_data()
+        d["nodes"]["s"]["note"] = "A long rule that wraps over several lines because it explains something."
+        scene = uf.build_flow_scene(make_flow(d), True)
+        uf.render_scene(scene, "t")
+        boxes = []
+        for i in scene.insts:
+            x1, y1, x2, y2 = i.rect
+            boxes.append((i.id, (x1, y1, x2, y2)))
+            boxes.extend((i.id + ":" + b[0], uf.block_rect(i, b)) for b in i.blocks)
+        for n, (ia, a) in enumerate(boxes):
+            for ib, b in boxes[n + 1:]:
+                if ia.split(":")[0] == ib.split(":")[0]:
+                    continue
+                self.assertFalse(uf._hit(a, b), f"{ia} overlaps {ib}")
+
+    def test_notes_of_steps_stay_out_of_scenarios(self):
+        d = base_data()
+        d["nodes"]["s"]["note"] = "Rule of the step."
+        scene = uf.build_path_scene(make_flow(d), "T-1", True)
+        self.assertTrue(all(not i.note for i in scene.insts))
+        d["paths"]["T-1"]["note"] = "Rule of the scenario."
+        scene = uf.build_path_scene(make_flow(d), "T-1", True)
+        self.assertEqual([i.note for i in scene.insts], ["", "", "", "Rule of the scenario."])
+
+    def test_a_scenario_note_hangs_from_the_last_step(self):
+        d = base_data()
+        d["paths"]["T-1"]["note"] = "Why this matters."
+        scene = uf.build_path_scene(make_flow(d), "T-1", True)
+        self.assertEqual(scene.insts[-1].note, "Why this matters.")
+        self.assertEqual(len(scene.insts), 4)
+
+
+def parallel_data():
+    d = base_data()
+    d["nodes"]["a1"] = {"type": "backend", "title": "Call A", "text": "GET /a", "at": [2, 0]}
+    d["nodes"]["a2"] = {"type": "backend", "title": "Call B", "text": "GET /b", "at": [2, 0]}
+    d["nodes"]["s"]["at"] = [1, 0]
+    d["nodes"]["m"]["at"] = [0, 1]
+    d["nodes"]["start"]["at"] = [0, 0]
+    d["nodes"]["d"]["at"] = [3, 0]
+    d["nodes"]["done"]["at"] = [4, 0]
+    d["nodes"]["err"]["at"] = [3, 1]
+    d["groups"]["par"] = {"title": "In parallel", "parallel": True, "nodes": ["a1", "a2"], "note": "Both must answer."}
+    d["edges"] = [
+        {"from": "start", "to": "m"}, {"from": "m", "to": "s"},
+        {"from": "s", "to": "par", "label": "Send"},
+        {"from": "par", "to": "d"},
+        {"from": "d", "to": "done", "label": "Yes"},
+        {"from": "d", "to": "err", "label": "No"},
+        {"from": "err", "to": "m", "label": "OK", "exit": "left", "entry": "bottom"}]
+    d["paths"] = {"P-1": {"title": "Both calls", "steps": ["start", "s", "par", "d", "done"]},
+                  "P-2": {"title": "Failure", "steps": ["s", "par", "d", "err", "s"]}}
+    return d
+
+
+class ParallelGroupTests(unittest.TestCase):
+    def test_the_members_of_a_parallel_group_share_a_cell_and_the_group_is_a_valid_end_of_an_arrow(self):
+        errs, cov = uf.check_flow(make_flow(parallel_data()))
+        self.assertEqual(errs, [])
+        self.assertEqual(cov["uncovered"], [])
+
+    def test_members_in_different_cells_are_an_error(self):
+        d = parallel_data()
+        d["nodes"]["a2"]["at"] = [2, 1]
+        self.assertTrue(any("share one 'at'" in e for e in errors_of(d)))
+
+    def test_a_member_with_no_arrow_in_is_reached_through_the_group(self):
+        d = parallel_data()
+        flow = make_flow(d)
+        pairs = {(a, b) for a, b, _ in flow.expanded_edges()}
+        self.assertIn(("s", "a1"), pairs)
+        self.assertIn(("s", "a2"), pairs)
+        self.assertIn(("a1", "d"), pairs)
+        self.assertIn(("a2", "d"), pairs)
+
+    def test_the_group_is_entered_once_and_left_once(self):
+        scene = uf.build_flow_scene(make_flow(parallel_data()), True)
+        xml, _, _ = uf.render_scene(scene, "t")
+        into = [e for e in scene.edges if e["to"] == "par"]
+        out = [e for e in scene.edges if e["from"] == "par"]
+        self.assertEqual((len(into), len(out)), (1, 1))
+        a1, a2 = scene.by_id["a1"], scene.by_id["a2"]
+        self.assertGreater(a2.cy, a1.cy)                       # stacked in one cell
+        self.assertAlmostEqual(a1.cx, a2.cx)
+        box = scene.groups[0]["rect"]
+        self.assertLess(box[0], a1.rect[0])
+        self.assertAlmostEqual(into[0]["pts"][-1][0], box[0], places=0)   # ends on the box, not on a card
+        self.assertAlmostEqual(out[0]["pts"][0][0], box[2], places=0)
+        parse(xml)
+
+    def test_a_parallel_group_can_be_a_step_of_a_scenario(self):
+        flow = make_flow(parallel_data())
+        scene = uf.build_path_scene(flow, "P-1", True)
+        self.assertEqual([i.nid for i in scene.insts], ["start", "s", "par", "d", "done"])
+        pg = scene.insts[2]
+        self.assertEqual(pg.type, "pgroup")
+        self.assertEqual(len(pg.children), 2)
+        xml, _, _ = uf.render_scene(scene, "t")
+        values = [c.get("value") for c in parse(xml)[0].iter("mxCell")]
+        self.assertIn("In parallel", values)
+        self.assertTrue(any("Call A" in (v or "") for v in values))
+
+    def test_only_a_parallel_group_can_be_a_step(self):
+        d = parallel_data()
+        d["groups"]["plain"] = {"title": "Plain", "nodes": ["done"]}
+        d["paths"]["P-3"] = {"title": "x", "steps": ["s", "plain"]}
+        self.assertTrue(any("only a parallel group can be a step" in e for e in errors_of(d)))
 
 
 class CommandTests(unittest.TestCase):

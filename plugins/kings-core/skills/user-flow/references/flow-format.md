@@ -12,7 +12,8 @@ screen list) is generated from it by `scripts/user_flow.py`.
     "retry":  {"type": "merge", "at": [1, 1]},
     "signin": {"type": "screen", "title": "Sign in", "at": [2, 1],
                "shows": ["Email field", "Password field", "Sign in button"]},
-    "api":    {"type": "backend", "title": "Check credentials", "text": "POST /sessions", "at": [3, 1]},
+    "api":    {"type": "backend", "title": "Check credentials", "text": "POST /sessions", "at": [3, 1],
+               "note": "Five wrong passwords in a row lock the account."},
     "ok":     {"type": "decision", "label": "OK?", "codes": ["AUTH01"], "at": [4, 1]},
     "home":   {"type": "screen", "title": "Home", "image": "screens/home.png", "at": [5, 1]},
     "done":   {"type": "end_ok", "title": "End of flow", "text": "The user is signed in", "at": [6, 1]},
@@ -49,7 +50,7 @@ A small complete flow (no images) is in `examples/sign-in/flow.json`.
 | `edges` | List of arrows. |
 | `groups` | Object keyed by group id (optional). |
 | `paths` | Object keyed by scenario id (optional, but `check` reports every edge no scenario walks). |
-| `col_gaps`, `row_gaps` | Optional `{"9": 300}`: extra space in px after that column or row, when a bus of arrows needs room for its labels. |
+| `col_gaps`, `row_gaps` | Optional `{"9": 300}`: minimum space in px after that column or row. Corridors already widen by themselves when arrows need lanes; use this only for room the engine can't know about. |
 
 ## Nodes
 
@@ -62,20 +63,19 @@ A small complete flow (no images) is in `examples/sign-in/flow.json`.
 | `dialog` | A screen dimmed behind a dialog (error, confirmation). |
 | `loading` | A screen in a waiting state. |
 | `decision` | Yellow diamond. |
-| `merge` | Small empty diamond where paths meet. Never drawn in scenario images. |
+| `merge` | Small empty diamond where paths meet. It grows when many arrows reach it. Never drawn in scenario images. |
 | `backend` | Blue card: bold `title`, route in `text`. |
 | `component` | Teal card for a system or SDK piece (file window, clipboard). |
 | `step` | Grey card for an internal step with no screen. |
-| `note` | White card with a rule written in `text`. Not part of the graph. |
 | `end_ok` / `end_bad` | Green / red end card. |
 
 Fields (all optional except `type` and `at`):
 
 | Field | Meaning |
 |---|---|
-| `at` | `[column, row]`, integers. Column widths and row heights come from the largest item, so nothing overlaps. Two nodes cannot share a cell. |
+| `at` | `[column, row]`, integers. Column widths and row heights come from the largest item, so nothing overlaps. Two nodes cannot share a cell, except the members of a parallel group. |
 | `title` | Name. Used in the drawing, the `check` report and the `screens` table. |
-| `text` | Second line of a card, or the body of a note. |
+| `text` | Second line of a card. |
 | `shows` | List of what a screen or dialog contains. Drawn as bullets in the placeholder and listed by `screens`. |
 | `image` | PNG path relative to the JSON. Without it, or with `--no-screens`, a placeholder with the same size is drawn. |
 | `codes` | Error codes, drawn as small purple tags. In scenario images they appear only when the scenario takes a `fail` edge out of the node. |
@@ -83,30 +83,54 @@ Fields (all optional except `type` and `at`):
 | `question` | Text beside a decision, the question the user or the system answers. |
 | `question_at` | `above` (default), `below`, `left`, `right`. |
 | `label` | Short text inside a diamond (`OK?`). |
+| `note` | A rule that explains this step. Drawn as a small card beside it, joined by a thin dotted line. There are no loose notes: what an arrow does is said by its label. |
+| `note_at` | `below` (default), `above`, `left`, `right`. Scenario images do not repeat it: the scenario has its own `note`. |
 
 ## Edges
 
 | Field | Meaning |
 |---|---|
-| `from`, `to` | Node ids. |
+| `from`, `to` | Node ids, or a group id: the arrow then ends at (or leaves from) the box of the group. |
 | `exit`, `entry` | `left`, `right`, `top`, `bottom`: the side where the arrow leaves and arrives. Default: left to right on a row, top to bottom on a column. |
 | `label` | Short text on the arrow. Use the button name when the user triggers it, or the answer (`Yes`, `No`) after a decision. |
-| `kind` | `normal` (grey), `ok` (green), `fail` (red), `special` (purple), `restart` (grey, dashed: goes back to the start from outside the flow). |
+| `kind` | `normal` (grey), `ok` (green), `fail` (red), `special` (purple), `restart` (grey, dashed: goes back to the start from outside the flow). Without `kind`, the arrows of a decision whose label is a plain yes (`Yes`, `Sim`) or no (`No`, `Não`) are green and red. A `kind` you write always wins. |
 | `via` | Points `[column, row]` the line must pass through. Fractions are allowed: `[9, 2.5]` is the corridor between rows 2 and 3, `[14.5, 2]` the corridor right of column 14. |
 | `hidden` | `true`: the edge exists for scenarios and checks but is not drawn. Use it for "back on the same screen" returns that would only add a loop to the picture. |
 
-Without `via` the router finds an orthogonal path around the nodes, keeping crossings and shared
-stretches to a minimum. Arrows that leave the same node, or reach the same node, with the same line
-style may share a stretch (a bus).
+Without `via` the router finds an orthogonal path around the nodes, keeping crossings and bends to a
+minimum. Every arrow gets its own line:
+
+- Arrows on the same side of a node leave from separate points, 26 px apart. The arrow whose other end
+  is level with the node takes the middle point and stays straight.
+- Lines that run along the same corridor use separate lanes, at least 24 px apart. When a corridor is
+  too narrow for its lanes, it is widened automatically.
+- Lines meet only at the node or merge they reach. The one exception: arrows of the same colour that go
+  to the same node, on the same side, share its entry point and join right before it. Arrows of
+  different colours never share it.
+- Lines may cross at a right angle; the router keeps those to a minimum.
 
 ## Groups
 
 ```json
-"groups": {"actions": {"title": "Actions with the result on screen", "nodes": ["tab_a", "tab_b", "copy", "back"]}}
+"groups": {
+  "actions": {"title": "Actions with the result on screen", "nodes": ["tab_a", "tab_b", "copy", "back"]},
+  "par": {"title": "In parallel", "parallel": true, "nodes": ["call_a", "call_b"],
+          "note": "Both must answer before the flow goes on."}
+}
 ```
 
 A light box with a tab, drawn behind its nodes. Actions available from the same screen go in one
 group, and all of them end in a single `merge` node inside it, which has the one return arrow.
+
+A group can be the end of an arrow (`{"from": "loading", "to": "par"}`): the arrow reaches the box once
+and, with `{"from": "par", "to": "check"}`, leaves it once. For `check`, an arrow into a group goes to
+the members that nothing inside the group leads to, and an arrow out of it leaves from the members that
+lead nowhere inside it.
+
+`"parallel": true` is for requests (or anything else) that run at the same time. Its nodes all take
+the **same `at`** and are stacked, one above the other, in that cell. A parallel group can be a step of a
+scenario (`"steps": ["loading", "par", "check"]`): it is drawn as the box with its cards inside.
+A group may also have a `note` and `note_at`, like a node.
 
 ## Paths (scenarios)
 
@@ -122,7 +146,7 @@ group, and all of them end in a single `merge` node inside it, which has the one
 }
 ```
 
-- `steps`: node ids in order. A path starts where the scenario needs it: from `start` only when the
+- `steps`: node ids in order (or the id of a parallel group). A path starts where the scenario needs it: from `start` only when the
   opening matters, otherwise from the screen where the user already is. Merges may be omitted: the
   script follows the edge through them and keeps the label and colour. A node can appear twice.
 - `images`: a different image for a node in this scenario. When the node appears more than once, a list
@@ -130,7 +154,7 @@ group, and all of them end in a single `merge` node inside it, which has the one
   the scenario talks about, not a generic screen.
 - `codes`: the codes to show on a node whose `fail` edge the scenario takes (default: all of the
   node's codes).
-- `note`: a note card added after the last step.
+- `note`: a note attached to the last step of the scenario, beside it, with the dotted line.
 
 ## Commands
 
@@ -143,6 +167,6 @@ user_flow.py screens flow.json
 
 `check` exits 1 on errors (unknown references, a step that cannot be reached from a start, a step
 with no way out that is not an end, a decision with fewer than two exits, consecutive steps of a path
-with no edge between them, a missing image file, a bad `at`) and lists the edges that no scenario
+with no edge between them, a missing image file, a bad `at`, a `note` node left over from the old format) and lists the edges that no scenario
 goes through. `draw` and `paths` stop on those errors. `screens` prints the markdown briefing for
 whoever designs the screens.

@@ -49,8 +49,12 @@ Format: [`references/flow-format.md`](references/flow-format.md). Example:
 - After a failure, ask **what was on screen**: an empty screen and a screen with data are two paths
 - An action that leaves the user on the same screen returns to the choice; an end is only where the
   flow is over
-- Actions of the same screen go in one group, with one return
-- Rules go in a note beside the step where they apply; error codes beside the decision that raises them
+- Actions of the same screen go in one group, with one return. Requests that run at the same time are
+  two cards of one `parallel` group, entered once and left once
+- A rule goes in the `note` of the step where it applies (drawn beside it, with a dotted line); never a
+  loose note, and never one that repeats what an arrow's label says. Error codes go on the decision
+  that raises them
+- A plain yes/no answer after a decision is coloured for you (green, red); write `kind` only to change it
 - Fill `shows` on **every** screen, even the ones with an image: it is the designer's briefing
 
 ## 3. Check, draw, look

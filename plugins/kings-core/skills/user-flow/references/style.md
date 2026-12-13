@@ -17,8 +17,8 @@ following the colours. The same colours always mean the same thing, so a flow ne
 | System component or SDK | card `#AFF4E3` | File window, clipboard |
 | Internal step with no screen | card `#E6E6E6` | Processing |
 | Error code | small tag `#E4CBFF`, only the code | Next to the arrow or the screen it explains |
-| Note | small white card, grey border, short text | A rule, next to the point where it applies |
-| Group | light box with a tab holding its name | Steps of one module or actions of one screen |
+| Note | small white card, grey border, short text, joined to its step by a thin dotted line | A rule that explains that step. It exists only attached to a step, right beside it |
+| Group | light box with a tab holding its name | Steps of one module, actions of one screen, or requests that run at the same time ("In parallel"): the arrow enters the box once and leaves it once |
 | Good end | green rectangle `#AFF4C6`: "End of flow" in bold and where it goes | |
 | Bad or interrupted end | light red rectangle `#FFC7C1`: same text | |
 
@@ -33,12 +33,17 @@ replacing it later moves nothing.
 ## Arrows
 
 - Grey `#B4B4B4`: a normal step. When it depends on a user action, the label is the button name.
-- Green `#14AE5C`: a positive answer or success.
-- Red `#E5512E`: a negative answer or failure.
+- Green `#14AE5C`: a positive answer or success. A plain "yes" after a decision is green.
+- Red `#E5512E`: a negative answer or failure. A plain "no" after a decision is red, failure or not.
 - Purple `#9747FF`: a special detour.
 - Dashed grey: back to the start from outside the flow.
 - Orthogonal lines with rounded corners, open arrowhead, 3 px stroke. No arrow crosses a node. A
-  label interrupts its own line and never sits on a shared stretch or on another arrow.
+  label interrupts its own line and never sits on another arrow.
+- Every arrow has its own line. Several arrows on one side of a node leave from separate points;
+  lines in the same corridor run in parallel lanes with a visible gap (24 px or more). Lines meet only at
+  the node or merge they arrive at, or when they have the same colour and the same target, joining right
+  before it. Crossings at a right angle are fine and kept to a minimum.
+- What an arrow does is said by its label, never by a loose note.
 
 ## Composition
 
@@ -49,7 +54,10 @@ replacing it later moves nothing.
 - Plenty of white space between pieces. Screens are the largest element and readable in the full
   image; keep the canvas compact (width at most about three times the height).
 - Actions available from the same screen go in one group, with a single return arrow, not one per
-  action.
+  action. Two requests that run together are two cards in one "In parallel" group, with one arrow in
+  and one arrow out.
+- A note is attached to a step, right beside it, with a dotted line. A note that floats on the canvas, or
+  that repeats what an arrow's label already says, is removed.
 - Text is at least 16 px on the canvas, with accents.
 
 ## Scenario images
