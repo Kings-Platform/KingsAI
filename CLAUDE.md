@@ -26,4 +26,7 @@
 - **Nunca mergear com check vermelho ou pendente**, eval incluído. O botão de merge fica liberado (sem proteção de branch), mas a regra é esperar a pipe terminar e tratar a falha: corrigir o código, corrigir o teste ou, se for problema da CI, corrigir a CI. Só então mergear.
 - Trunk-based: branch curta a partir do `main`, PR, o Gui mergeia no GitHub.
 - A IA faz os commits; o Gui revisa.
+- **Wiki junto com o PR:** toda mudança de comportamento leva a atualização da wiki na branch
+  `pr-<número do PR>` de `KingsAI.wiki.git`, nunca direto na `master`; o `wiki-sync` publica e
+  apaga a branch no merge.
 - Mensagem de commit curta e direta, em inglês.
