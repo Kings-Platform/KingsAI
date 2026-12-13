@@ -101,10 +101,18 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
   bottom (`exit: right`, `entry: top` / `bottom`). One arrow leaves it to the right into the diamond that
   carries the exits of the flow, placed in the same row and on the column of the splits above and below it,
   so that each exit is a straight vertical arrow. Keep the notes that name the starts beside the circles.
+- **Horizontal first.** The macro flow reads left to right, one row per lane, with the error screens under
+  the chain they belong to. Never stack the lanes in a column of blocks: that reads as a list, not a flow.
+  When a drawing is too wide, shorten the arrows (own column widths, fewer cells between two steps) instead
+  of rearranging the lanes. Put diamonds on one vertical line whenever they are connected, so that the
+  arrow between them is straight.
 - **Lanes with their own widths.** Columns are shared by every row, so a screen in one row widens the
-  diamonds of another. Put each lane (a chain and the error screens under it) in a `compact` group with
-  `"frame": false`, all of them starting on the same column right of the spine, anchored on the row of the
-  spine node that leads to them; the spine (starts, entry diamond, splits) stays in the main grid.
+  diamonds of another. Give each group of rows that belong together a frameless `compact` group (a lane of
+  chains with their error screens, or the cluster of a split's actions) so its columns are sized by its own
+  members; keep the spine (starts, entry diamond, splits) in the main grid. Groups start on the same column
+  right of the spine and sit one under the other where they have their own rows; a lane that was beside
+  another in the sketch (a short action left of the long chain's error screens) uses `"beside"` and shares
+  the rows, instead of being stacked under it.
 - **Compact group.** Its members are laid out from the anchor: the box starts at the anchor's column
   and row and grows right and down, so nothing else may sit in the columns it spans. Its single return
   arrow leaves the last merge of the group, by the shortest side. Merges join in a chain, because only

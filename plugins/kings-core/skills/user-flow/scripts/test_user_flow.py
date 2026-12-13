@@ -1006,6 +1006,37 @@ class SeveralBlocksTests(unittest.TestCase):
         b = [sc.by_id[k] for k in ("b1", "b2", "b3")]
         self.assertLess(max(i.cy + i.h / 2 for i in a), min(i.cy - i.h / 2 for i in b))
 
+    def test_a_block_beside_another_starts_after_it_and_may_share_its_rows(self):
+        d = self.data()
+        d["groups"]["gb"]["beside"] = "ga"
+        d["nodes"]["b1"]["at"] = [2, 0]
+        d["nodes"]["b2"]["at"] = [3, 0]
+        d["nodes"]["b3"]["at"] = [3, 1]
+        d["edges"][2] = {"from": "m", "to": "b1", "exit": "right", "entry": "left"}
+        sc = self.laid(d)
+        a_right = max(sc.by_id[k].cx + sc.by_id[k].w / 2 for k in ("a1", "a2", "a3"))
+        b_left = min(sc.by_id[k].cx - sc.by_id[k].w / 2 for k in ("b1", "b2", "b3"))
+        self.assertGreaterEqual(b_left, a_right + uf.GAP_X - 1)
+        self.assertEqual(sc.by_id["b1"].cy, sc.by_id["a1"].cy)
+
+    def test_beside_must_name_another_compact_group(self):
+        d = self.data()
+        d["groups"]["gb"]["beside"] = "nope"
+        self.assertTrue(any("beside" in e for e in errors_of(d)))
+
+    def test_blocks_are_pushed_apart_only_where_their_members_collide(self):
+        d = self.data()
+        for k in ("b1", "b2", "b3"):
+            d["nodes"][k]["at"][1] -= 1   # same rows as the first block: anchors one row apart
+        d["nodes"]["b1"]["at"] = [2, 1]
+        sc = self.laid(d)
+        a = [sc.by_id[k] for k in ("a1", "a2", "a3")]
+        b = [sc.by_id[k] for k in ("b1", "b2", "b3")]
+        for i in a:
+            for j in b:
+                self.assertFalse(uf._hit((i.cx - i.w / 2, i.cy - i.h / 2, i.cx + i.w / 2, i.cy + i.h / 2),
+                                         (j.cx - j.w / 2, j.cy - j.h / 2, j.cx + j.w / 2, j.cy + j.h / 2)))
+
     def test_a_frameless_group_draws_no_box_and_keeps_the_arrows(self):
         sc = uf.build_flow_scene(make_flow(self.data()), True)
         xml, _, _ = uf.render_scene(sc, "t")

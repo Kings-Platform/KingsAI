@@ -309,6 +309,10 @@ def check_flow(flow: Flow) -> tuple[list[str], dict]:
             ats = {tuple(nodes[m].get("at", ())) for m in g.get("nodes", []) if m in nodes}
             if len(ats) > 1:
                 errors.append(f"group '{gid}': the nodes of a parallel group must share one 'at'")
+    for gid, g in flow.groups.items():
+        if g.get("beside") is not None and not (g["beside"] in flow.groups and flow.groups[g["beside"]].get("compact")
+                                               and g["beside"] != gid):
+            errors.append(f"group '{gid}': 'beside' must name another compact group")
     ends_ok = set(nodes) | set(flow.groups)
     for i, e in enumerate(flow.edges):
         label = f"edge {i + 1} ({e.get('from')} -> {e.get('to')})"
@@ -907,7 +911,25 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
     mg = solve_grid(scene, main, cols, rows, edge_label_w, flow.data.get("gap_x", GAP_X), flow.data.get("gap_y", GAP_Y),
                     [g for g in scene.groups if not g.get("compact")], extra_gx, extra_gy)
     L, R, U, D, gx, gy = mg["L"], mg["R"], mg["U"], mg["D"], mg["gx"], mg["gy"]
+    by_gid = {b["g"]["id"]: b for b in blocks}
+
+    def left_edge(b, cx):   # a block sits on its first column, or right after the block it is beside
+        ref = by_gid.get(b["g"].get("beside"))
+        return left_edge(ref, cx) + ref["width"] + GAP_X if ref else cx[b["c0"]] - L[b["c0"]]
+
+    def rects_of(b, x1, cy_row):
+        x0, dy, sg = x1 - b["left"], cy_row - b["ay"], b["sg"]
+        out = []
+        for m in b["ms"]:
+            x, y = x0 + b["xs"][sg["ci"][m.at[0]]], dy + b["ys"][sg["ri"][m.at[1]]]
+            hw = max(m.w / 2 + m.ext["left"], m.hover)
+            hr = max(m.w / 2 + m.ext["right"], m.hover)
+            out.append((x - hw, y - m.h / 2 - m.ext["up"], x + hr, y + m.h / 2 + m.ext["down"]))
+        return out
+
     for b in blocks:   # the block is one wide item on its first column; the columns it spans fold into it
+        if b["g"].get("beside"):
+            continue
         c0, c1, r = b["c0"], b["c1"], b["anchor"].at[1]
         L[c0] = max(L[c0], b["width"] / 2)
         R[c0] = max(R[c0], b["width"] / 2)
@@ -932,7 +954,7 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
         grown = False
         for b in blocks:
             r = b["anchor"].at[1]
-            x1 = cx[b["c0"]] - L[b["c0"]]
+            x1 = left_edge(b, cx)
             x2 = x1 + b["width"]
             for i in main:
                 ix1 = cx[i.at[0]] - max(i.w / 2 + i.ext["left"], i.hover)
@@ -949,12 +971,25 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
                     D[r] += bottom - (iy1 - GAP_Y / 2)
                     grown = True
         ordered = sorted(blocks, key=lambda q: q["anchor"].at[1])
-        for b, b2 in zip(ordered, ordered[1:]):   # blocks never overlap each other
-            r, r2 = b["anchor"].at[1], b2["anchor"].at[1]
-            gap = cy[r2] - b2["up"] - (cy[r] + b["down"])
-            if r2 != r and gap < GAP_Y:
-                U[r2] += GAP_Y - gap
-                grown = True
+        pushed = False
+        for j, b2 in enumerate(ordered):   # blocks never overlap each other, member by member
+            r2 = b2["anchor"].at[1]
+            rs2 = rects_of(b2, left_edge(b2, cx), cy[r2])
+            for b in ordered[:j]:
+                r = b["anchor"].at[1]
+                if r == r2:
+                    continue
+                need = 0.0
+                for a in rects_of(b, left_edge(b, cx), cy[r]):
+                    for c in rs2:
+                        if a[2] <= c[0] or c[2] <= a[0] or c[3] <= a[1]:
+                            continue
+                        need = max(need, a[3] + GAP_Y - c[1])
+                if need > 0:
+                    U[r2] += need
+                    grown = pushed = True
+                    break
+            if pushed:
                 break
         if not grown:
             break
@@ -967,7 +1002,7 @@ def layout_grid(scene: Scene, edge_label_w: dict, extra_gx=None, extra_gy=None):
     scene.gap_keys_y = [(None, k) for k in range(nrow - 1)]
     for b in blocks:
         r = b["anchor"].at[1]
-        x0 = cx[b["c0"]] - L[b["c0"]] - b["left"]
+        x0 = left_edge(b, cx) - b["left"]
         dy = cy[r] - b["ay"]
         sg = b["sg"]
         for m in b["ms"]:
@@ -1797,7 +1832,7 @@ def build_flow_scene(flow: Flow, no_screens: bool) -> Scene:
     for gid, g in flow.groups.items():
         gd = {"id": gid, "title": g.get("title", gid), "members": list(g.get("nodes", [])),
               "parallel": bool(g.get("parallel")), "extra": {}, "rect": None,
-              "compact": bool(g.get("compact")), "anchor": g.get("anchor"), "frame": g.get("frame", True) is not False,
+              "compact": bool(g.get("compact")), "anchor": g.get("anchor"), "frame": g.get("frame", True) is not False, "beside": g.get("beside"),
               "gap_x": g.get("gap_x"), "gap_y": g.get("gap_y")}
         if g.get("note"):
             side = SIDE_KEY.get(g.get("note_at", "below"), "down")
