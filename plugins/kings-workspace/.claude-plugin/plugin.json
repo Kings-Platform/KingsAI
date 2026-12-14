@@ -1,6 +1,6 @@
 {
   "name": "kings-workspace",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The Kings Team: process roles that run a delivery — a TPO that breaks an approved plan into staged cards, a board keeper that creates and updates them, following the KINGS_BOARD named path, and user flows with one drawing per test scenario",
   "author": {
     "name": "Gui Reis",
