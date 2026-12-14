@@ -6,13 +6,16 @@
 
 {Context line: where this fits, the epic or stage, links to the decision or prototype it follows}
 
-## {Section of the item's type}
+## {Section of the item's kind, from references/card-body.md}
 
-{Content that fits the type. Task: scope and approach. Bug: steps, expected, actual. Spike: question, options, conclusion. Keep each section short; use bullets or a table when it reads better.}
+{Short content; bullets or a table when it reads better.}
 
 ## To decide
 
-- {open question} | options: {a / b} | owner: {who decides}
+> [!❓ yellow]
+> **Open:** {question}
+> **Options:** {a / b}
+> **Who decides:** {name}
 
 ## Delivery
 
