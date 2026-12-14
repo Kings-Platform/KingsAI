@@ -223,6 +223,61 @@ class CreateTests(unittest.TestCase):
         self.assertEqual(blocks[0]["callout"]["icon"]["emoji"], "🎯")
         self.assertEqual(blocks[1]["type"], "paragraph")
 
+    def body(self, markdown, **files):
+        base = pathlib.Path(tempfile.mkdtemp())
+        for name in files:
+            (base / f"{name}.png").write_bytes(b"png")
+        return board.body_blocks(markdown, module=False, base=base)
+
+    def test_body_toggles_keep_their_content_apart(self):
+        heading, plain = self.body("<details><summary>## States</summary>\n\ninside\n\n<details>\n<summary>Inner</summary>\n"
+                                   "deep\n</details>\n</details>\n<details><summary>One line</summary>x</details>")
+        self.assertTrue(heading["heading_2"]["is_toggleable"])
+        self.assertEqual([b["type"] for b in heading["kids"]], ["paragraph", "toggle"])
+        self.assertEqual(heading["kids"][1]["kids"][0]["paragraph"]["rich_text"][0]["text"]["content"], "deep")
+        self.assertEqual(plain["toggle"]["rich_text"][0]["text"]["content"], "One line")
+
+    def test_body_pictures_side_by_side_go_two_a_row(self):
+        alone, first, second = self.body("![Main](a.png)\n\n![A](a.png)\n![B](b.png)\n![C](https://x/c.png)", a=1, b=1)
+        self.assertEqual((alone["type"], alone["image"]["caption"][0]["text"]["content"]), ("image", "Main"))
+        self.assertEqual([len(r["column_list"]["children"]) for r in (first, second)], [2, 2])
+
+    def test_body_code_and_todo(self):
+        code, done, todo = self.body("```python\n# a\n</details>\n```\n- [x] one\n- [ ] two")
+        self.assertEqual((code["code"]["language"], code["code"]["rich_text"][0]["text"]["content"]), ("python", "# a\n</details>"))
+        self.assertEqual([done["to_do"]["checked"], todo["to_do"]["checked"]], [True, False])
+
+    def test_broken_body_is_refused(self):
+        for markdown, problem in (("![x](none.png)", "image not found"), ("```\nx", "closing"),
+                                  ("<details><summary>a</summary>", "without </details>"), ("<details>x</details>", "needs a <summary>")):
+            with self.subTest(markdown), self.assertRaisesRegex(board.BoardError, problem):
+                self.body(markdown)
+
+    def test_pictures_are_uploaded_before_the_card_exists(self):
+        base = pathlib.Path(tempfile.mkdtemp())
+        (base / "a.png").write_bytes(b"png")
+        item = {"title": "T", "type": "Task", "project": "p", "summary": "s", "body": "![A](a.png)"}
+        (base / "item.json").write_text(json.dumps(item))
+        with mock.patch.object(board, "ntn", side_effect=lambda path, body=None, method=None: {"results": [], "has_more": False}) as ntn, \
+                mock.patch.object(board, "upload", side_effect=OSError("down")), redirect_stdout(io.StringIO()), \
+                self.assertRaisesRegex(board.BoardError, "nothing was created"):
+            board.create(PROFILE, "item", base / "item.json", False)
+        self.assertNotIn("/v1/pages", [call.args[0] for call in ntn.call_args_list])
+
+    def test_toggle_content_is_appended_inside_the_toggle(self):
+        with mock.patch.object(board, "ntn", side_effect=[{"results": [{"id": "t"}]}, {"results": [{"id": "k"}]}]) as ntn:
+            board.append("page", self.body("<details><summary>a</summary>x</details>"))
+        self.assertEqual([call.args[0] for call in ntn.call_args_list], ["/v1/blocks/page/children", "/v1/blocks/t/children"])
+        self.assertNotIn("kids", ntn.call_args_list[0].args[1]["children"][0])
+
+    def test_card_that_is_not_ready_says_why(self):
+        for markdown, expected in (("text", "done when"), ("> [!✅ green]\n> ok\n\n> [!❓ yellow]\n> which?", "1 open question")):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                board.body_notes(self.body(markdown))
+            self.assertEqual(out.getvalue().count("!  "), 1)
+            self.assertIn(expected, out.getvalue())
+
     def test_epic_payload(self):
         fake = Fake(self.tables())
         data = {"title": "Big", "project": "proj-1", "summary": "goal"}

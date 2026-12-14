@@ -90,14 +90,25 @@ def children(page):
 
 
 def append(page, blocks, after=None):
-    """Adds blocks at the end of a page, or right after one block."""
+    """Adds blocks at the end of a page, or right after one block. The `kids` of a toggle go in a second
+    request: Notion refuses this many levels at once."""
     for start in range(0, len(blocks), CHILDREN_LIMIT):
-        body = {"children": blocks[start:start + CHILDREN_LIMIT]}
+        part = blocks[start:start + CHILDREN_LIMIT]
+        body = {"children": [{key: value for key, value in block.items() if key != "kids"} for block in part]}
         if after:
             body["position"] = {"type": "after_block", "after_block": {"id": after}}
         created = ntn(f"/v1/blocks/{page}/children", body, "PATCH")
         if after and created.get("results"):
             after = created["results"][-1]["id"]
+        for block, result in zip(part, created.get("results", [])):
+            if block.get("kids"):
+                append(result["id"], block["kids"])
+
+
+def upload(name, mime, data):
+    result = subprocess.run(["ntn", "files", "create", "--filename", name, "--content-type", mime, "--json"],
+                            input=data, capture_output=True, timeout=180)
+    return {"type": "file_upload", "file_upload": {"id": json.loads(result.stdout)["id"]}}
 
 
 # Profile
@@ -267,11 +278,75 @@ def converter():
     return None
 
 
-def body_blocks(markdown, module=None):
-    """Markdown into blocks. A quote opened by `> [!<emoji> <color>]` becomes a callout."""
+def closing(lines, start):
+    """Index of the `</details>` that closes the `<details>` at `start`; one inside a code block doesn't count."""
+    depth, fenced = 0, False
+    for index in range(start, len(lines)):
+        line = lines[index].strip()
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            depth += line.startswith("<details>")
+            depth -= line.endswith("</details>")
+            if depth == 0:
+                return index
+    raise BoardError(f"body: <details> without </details>: {lines[start].strip()}")
+
+
+def toggle(module, base, inside):
+    match = re.match(r"\s*<summary>(##\s+)?(.+?)</summary>\s*", inside)
+    if not match:
+        raise BoardError("body: <details> needs a <summary>title</summary>")
+    title = {"rich_text": chunks(match[2])}
+    block = {"type": "heading_2", "heading_2": {**title, "is_toggleable": True}} if match[1] else \
+        {"type": "toggle", "toggle": title}
+    return {**block, "kids": body_blocks(inside[match.end():], module, base)}
+
+
+def picture(base, caption, source):
+    shown = {"caption": chunks(caption) if caption else []}
+    if re.match(r"https?://", source):
+        return {"type": "image", "image": {"type": "external", "external": {"url": source}, **shown}}
+    path = Path(base) / source
+    if not path.is_file():
+        raise BoardError(f"body: image not found: {source}")
+    if not (mimetypes.guess_type(path.name)[0] or "").startswith("image/"):
+        raise BoardError(f"body: not an image: {source}")
+    return {"type": "image", "local": str(path), "image": shown}
+
+
+def gallery(pictures):
+    """Two pictures a row; one alone takes the whole width."""
+    if len(pictures) == 1:
+        return pictures
+    empty = {"type": "paragraph", "paragraph": {"rich_text": []}}
+    pairs = [(pictures[i:i + 2] + [empty])[:2] for i in range(0, len(pictures), 2)]
+    return [{"type": "column_list", "column_list": {"children": [
+        {"type": "column", "column": {"children": [item]}} for item in pair]}} for pair in pairs]
+
+
+def with_uploads(value):
+    """Copies the blocks, sending each local picture to Notion."""
+    if isinstance(value, list):
+        return [with_uploads(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if "local" not in value:
+        return {key: with_uploads(item) for key, item in value.items()}
+    path = Path(value["local"])
+    try:
+        sent = upload(path.name, mimetypes.guess_type(path.name)[0], path.read_bytes())
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        raise BoardError(f"could not upload {path.name}, nothing was created: {error}")
+    return {"type": "image", "image": {**sent, **value["image"]}}
+
+
+def body_blocks(markdown, module=None, base="."):
+    """Markdown into blocks; what a card takes beyond plain markdown is in references/card-body.md."""
     module = module if module is not None else converter()
     rich = module.rich if module else chunks
     blocks, plain, lines = [], [], markdown.splitlines()
+    image = re.compile(r"!\[(.*?)\]\((.+)\)")
 
     def flush():
         text = "\n".join(plain).strip()
@@ -286,19 +361,52 @@ def body_blocks(markdown, module=None):
 
     index = 0
     while index < len(lines):
-        opening = re.fullmatch(r">\s*\[!(\S+)\s+([a-z]+)\]\s*", lines[index].strip())
+        line = lines[index].strip()
+        opening = re.fullmatch(r">\s*\[!(\S+)\s+([a-z]+)\]", line)
+        todo = re.fullmatch(r"- \[([ xX])\] (.+)", line)
+        if not (opening or todo or line.startswith(("```", "<details>")) or image.fullmatch(line)):
+            plain.append(lines[index])
+            index += 1
+            continue
+        flush()
         if opening:
-            flush()
             inner, index = [], index + 1
             while index < len(lines) and lines[index].strip().startswith(">"):
                 inner.append(re.sub(r"^>\s?", "", lines[index].strip()))
                 index += 1
             blocks.append(callout(rich, opening[1], opening[2], inner))
-            continue
-        plain.append(lines[index])
-        index += 1
+        elif todo:
+            blocks.append({"type": "to_do", "to_do": {"rich_text": rich(todo[2]), "checked": todo[1] != " "}})
+            index += 1
+        elif line.startswith("```"):
+            end = next((i for i in range(index + 1, len(lines)) if lines[i].strip() == "```"), None)
+            if end is None:
+                raise BoardError("body: code block without its closing ```")
+            blocks.append({"type": "code", "code": {"language": line[3:].strip() or "plain text",
+                                                    "rich_text": chunks("\n".join(lines[index + 1:end]))}})
+            index = end + 1
+        elif line.startswith("<details>"):
+            end = closing(lines, index)
+            inside = "\n".join(lines[index:end + 1]).strip()
+            blocks.append(toggle(module, base, inside[len("<details>"):-len("</details>")]))
+            index = end + 1
+        else:
+            pictures = []
+            while index < len(lines) and (found := image.fullmatch(lines[index].strip())):
+                pictures.append(picture(base, found[1], found[2]))
+                index += 1
+            blocks += gallery(pictures)
     flush()
     return blocks
+
+
+def body_notes(blocks):
+    """What keeps a card from being ready, said without refusing it."""
+    icons = [block["callout"]["icon"]["emoji"] for block in blocks if block["type"] == "callout"]
+    if "✅" not in icons:
+        print('!  the body has no "done when" callout (✅): nobody can tell when the card is finished')
+    if icons.count("❓"):
+        print(f"!  {icons.count('❓')} open question(s): the card is not ready to start")
 
 
 def project_icon(project):
@@ -314,9 +422,7 @@ def project_icon(project):
     try:
         with urllib.request.urlopen(icon["file"]["url"], timeout=60) as answer:
             image, mime = answer.read(), answer.headers.get_content_type()
-        result = subprocess.run(["ntn", "files", "create", "--filename", "icon" + (mimetypes.guess_extension(mime) or ".png"),
-                                 "--content-type", mime, "--json"], input=image, capture_output=True, timeout=180)
-        return {"type": "file_upload", "file_upload": {"id": json.loads(result.stdout)["id"]}}
+        return upload("icon" + (mimetypes.guess_extension(mime) or ".png"), mime, image)
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         raise BoardError(f"could not copy the project's icon, nothing was created: {error}")
 
@@ -351,12 +457,15 @@ def create(profile, kind, file, check):
     blocks = []
     if data.get("body_file") or data.get("body"):
         text = (path.parent / data["body_file"]).read_text(encoding="utf-8") if data.get("body_file") else data["body"]
-        blocks = body_blocks(text)
+        blocks = body_blocks(text, base=path.parent)
+        if kind == "item":
+            body_notes(blocks)
     if check:
         print(f"=  {kind} ok: {data['title']} ({len(blocks)} body blocks)")
         return
     properties = {config["properties"][c]["name"]: encode(config["properties"][c], v) for c, v in values.items()}
     body = {"parent": {"type": "data_source_id", "data_source_id": config["source"]}, "properties": properties}
+    blocks = with_uploads(blocks)
     icon = project_icon(values.get("project", [None])[0])
     if icon:
         body["icon"] = icon

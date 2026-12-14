@@ -52,9 +52,10 @@ failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are refer
   without writing. It also refuses when an **open** item with the same title (exact match) already
   exists under the same epic, and prints it.
 - Statuses and types must be the profile's own words.
-- A body is markdown; a quote opened by `> [!<emoji> <color>]` becomes a callout. When the
-  `kings-general` plugin is installed its `notion_blocks.py` converts the rest (headings, tables, lists);
-  otherwise every line becomes a plain paragraph.
+- A body is markdown, with callouts, pictures, toggles and checklists:
+  [references/card-body.md](references/card-body.md). When the `kings-general` plugin is installed
+  its `notion_blocks.py` converts the rest (headings, tables, lists); otherwise every line becomes a
+  plain paragraph.
 - Never run a create command twice: a timeout may have applied. `find` first.
 
 Order for a new breakdown: **epic, then children, then links and stages, then the diagram**. Show the
@@ -92,9 +93,10 @@ with `stages`, `edges` and `cards` (`{"id", "stage", "status"}` with `done`, `in
 ## 4. Card body and status rules
 
 The body follows `templates/item.md`: a **Why** callout (**The problem** for a bug), a **Done when**
-callout, a context line, the sections of the item's type, **To decide**, and a **Delivery** table
-(PR | Evidence). Fill the placeholders; drop a section that has nothing in it, never leave a
-placeholder in a card.
+callout, a context line, the sections of the item's kind, **To decide**, and a **Delivery** table
+(PR | Evidence). Which sections each kind has, how pictures are arranged and the markdown the body takes
+are in [references/card-body.md](references/card-body.md): read it before writing one. Fill the
+placeholders; drop a section that has nothing in it, never leave a placeholder in a card.
 
 | Moment | Status |
 |---|---|
