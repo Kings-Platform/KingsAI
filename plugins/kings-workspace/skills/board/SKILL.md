@@ -30,7 +30,7 @@ variable, so export it (or pass the path) in every command.
 
 ## 2. Commands
 
-`scripts/board.py` (Python 3, standard library only) is the only way the agent touches the board.
+`scripts/board.py` (Python 3, standard library only) is the only way the `board-writer` agent touches the board.
 Every command prints lines prefixed `+` created, `~` changed, `=` unchanged or skipped, `!` refused or
 failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are referenced by their human id
 (`KTK-123`, `FT-4`), never by title.

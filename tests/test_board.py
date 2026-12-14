@@ -117,6 +117,8 @@ class Fake:
             joined = "".join(t["plain_text"] for t in page["properties"][name]["title"])
             return joined == where["title"]["equals"] if "equals" in where["title"] else where["title"]["contains"] in joined
         if "relation" in where:
+            if "is_not_empty" in where["relation"]:
+                return bool(page["properties"][name]["relation"])
             return where["relation"]["contains"] in [r["id"] for r in page["properties"][name]["relation"]]
         return True
 
@@ -400,6 +402,26 @@ class SetTests(unittest.TestCase):
         self.assertEqual(body["properties"]["Project"], {"relation": [{"id": "proj-1"}]})
         self.assertEqual(body["icon"], {"type": "emoji", "emoji": "x"})
 
+    def test_set_the_same_project_fills_only_a_missing_icon(self):
+        page = item_page(7, "Thing")
+        page["properties"]["Project"] = {"relation": [{"id": "proj-1"}]}
+        with mock.patch.object(board, "project_icon", return_value={"type": "emoji", "emoji": "x"}):
+            fake = Fake({"ITEMS": [page]})
+            self.assertIn("icon: - -> the project's", run(fake, "set", "KTK-7", "project=proj-1")[1])
+            self.assertEqual(fake.writes()[0][2], {"properties": {}, "icon": {"type": "emoji", "emoji": "x"}})
+            fake = Fake({"ITEMS": [{**page, "icon": {"type": "emoji", "emoji": "own"}}]})
+            self.assertIn("no change", run(fake, "set", "KTK-7", "project=proj-1")[1])
+            run(fake, "set", "KTK-7", "project=proj-2")
+            self.assertNotIn("icon", fake.writes()[0][2])
+
+    def test_project_id_is_sent_with_its_dashes(self):
+        fake = self.fake()
+        with mock.patch.object(board, "project_icon", return_value=None):
+            code, out = run(fake, "set", "KTK-7", "project=0123456789abcdef0123456789abcdef")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(fake.writes()[0][2]["properties"]["Project"],
+                         {"relation": [{"id": "01234567-89ab-cdef-0123-456789abcdef"}]})
+
     def test_unchanged_is_skipped(self):
         fake = self.fake()
         code, out = run(fake, "set", "KTK-7", "status=Backlog")
@@ -516,7 +538,7 @@ class CloseCheckTests(unittest.TestCase):
         tables = {"EPICS": [epic_page(1, "Epic one")], "ITEMS": [item_page(1, "a", "Done", "epic-1"), idea]}
         out = run(Fake(tables), "close-check", "FT-1", profile=REVIEW)[1]
         self.assertIn("=  KTK-2 | later | an idea for later", out)
-        self.assertIn("all 2 children done or skipped (1 for later)", out)
+        self.assertIn("1 children done or skipped, 1 for later", out)
         self.assertIn("1 of 2 children not done", run(Fake(tables), "close-check", "FT-1")[1])
 
 
@@ -526,6 +548,10 @@ REVIEW = {**PROFILE, "item": {**PROFILE["item"], "optional_types": ["Idea"],
 
 def heading(value):
     return {"id": f"h-{value}", "type": "heading_2", "heading_2": {"rich_text": text(value)}}
+
+
+def paragraph(value):
+    return {"id": f"p-{value}", "type": "paragraph", "paragraph": {"rich_text": text(value)}}
 
 
 def complete(page, project="proj-1"):
@@ -538,8 +564,9 @@ def complete(page, project="proj-1"):
 
 
 class AuditTests(unittest.TestCase):
-    def audit(self, items, epic=None, blocks=(heading("Delivery"),), *flags):
-        fake = Fake({"EPICS": [epic or complete(epic_page(1, "Epic one", "Doing"))], "ITEMS": items}, list(blocks))
+    def audit(self, items, epic=None, blocks=None, *flags):
+        fake = Fake({"EPICS": [epic or complete(epic_page(1, "Epic one", "Doing"))], "ITEMS": items},
+                    [heading("Delivery"), paragraph("x")] if blocks is None else blocks)
         code, out = run(fake, "audit", "--epic", "FT-1", *flags, profile=REVIEW)
         self.assertEqual(code, 0, out)
         self.assertEqual(fake.writes(), [])
@@ -569,6 +596,64 @@ class AuditTests(unittest.TestCase):
         self.assertIn("open, but FT-1 is closed", self.audit([late], complete(epic_page(1, "Epic one", "Done"))))
 
 
+    def project(self, items, epics, project="proj-1"):
+        fake = Fake({"EPICS": epics, "ITEMS": items}, [heading("Delivery"), paragraph("x")])
+        return run(fake, "audit", "--project", project, profile=REVIEW)
+
+    def test_project_finds_its_cards_wherever_they_are(self):
+        epics = [complete(epic_page(1, "Ours", "Doing")), complete(epic_page(2, "Theirs", "Doing"), "proj-2")]
+        items = [complete(item_page(1, "fine", "Doing", "epic-1")), complete(item_page(2, "lost", "Doing", "epic-1"), "proj-2"),
+                 complete(item_page(3, "under another", "Doing", "epic-2")),
+                 complete(item_page(4, "not ours", "Doing", "epic-2"), "proj-2")]
+        code, out = self.project(items, epics)
+        self.assertEqual(code, 0, out)
+        self.assertIn("KTK-2 | Doing | lost | project is not the one of FT-1", out)
+        self.assertIn("KTK-3 | Doing | under another | project is not the one of FT-2", out)
+        self.assertIn("1 epics and 3 items read, 2 with something", out)
+
+    def test_project_with_nothing_is_an_error(self):
+        code, out = self.project([], [], "wrong")
+        self.assertEqual(code, 1)
+        self.assertIn("check the page id", out)
+
+    def test_every_epic_of_an_item_is_checked(self):
+        item = complete(item_page(1, "a", "Doing", "epic-1"))
+        item["properties"]["Epic"]["relation"].append({"id": "epic-2"})
+        out = self.project([item], [complete(epic_page(1, "One", "Doing")), complete(epic_page(2, "Two", "Done"))])[1]
+        self.assertIn("open, but FT-2 is closed", out)
+
+    def test_one_bad_status_does_not_hide_the_others(self):
+        out = self.audit([complete(item_page(1, "odd", "Mystery", "epic-1")), item_page(2, "bare", "Backlog", "epic-1")])
+        self.assertIn("KTK-1 | Mystery | odd | its status is not in", out)
+        self.assertIn("KTK-2 | Backlog | bare", out)
+
+    def test_epic_base_without_some_concepts(self):
+        lean = json.loads(json.dumps(REVIEW))
+        del lean["epic"]["properties"]["summary"], lean["epic"]["properties"]["project"]
+        fake = Fake({"EPICS": [complete(epic_page(1, "E", "Doing"))], "ITEMS": [item_page(1, "a", "Backlog", "epic-1")]})
+        self.assertEqual(run(fake, "audit", "--epic", "FT-1", "--no-body", profile=lean)[0], 0)
+
+    def test_ideas_neither_hold_nor_contradict_the_epic(self):
+        idea = complete(item_page(2, "later", "Backlog", "epic-1"))
+        idea["properties"]["Type"] = {"select": {"name": "Idea"}}
+        done = complete(item_page(1, "a", "Done", "epic-1"))
+        self.assertIn("open, with every child done", self.audit([done, idea]))
+        self.assertIn("0 with something", self.audit([done, idea], complete(epic_page(1, "E", "Done")),
+                                                     [heading("Delivery"), paragraph("x")]))
+
+    def test_bare_epic_and_empty_paragraphs(self):
+        out = self.audit([complete(item_page(1, "a", "Doing", "epic-1"))], epic_page(1, "E", "Doing"), [paragraph("")])
+        self.assertIn("E | no summary; no project; no icon; empty page", out)
+        self.assertIn("KTK-1 | Doing | a | empty page", out)
+
+    def test_empty_epic_id_is_refused(self):
+        self.assertIn("STATUS: ERROR", run(Fake({}), "audit", "--epic", "", profile=REVIEW)[1])
+
+    def test_delivery_without_heading_is_refused(self):
+        broken = {**REVIEW, "item": {**REVIEW["item"], "delivery": {"statuses": ["Done"]}}}
+        self.assertIn("'item.delivery' needs", run(Fake({}), "find", profile=broken)[1])
+
+
 class BodyTests(unittest.TestCase):
     class Page(Fake):
         def __call__(self, path, body=None, method=None):
@@ -593,6 +678,39 @@ class BodyTests(unittest.TestCase):
         fake, code, out = self.add("## Delivery\n\nAgain", [heading("Delivery")])
         self.assertEqual((code, fake.writes()), (1, []))
         self.assertIn("already has the section delivery", out)
+
+    def test_the_same_section_with_other_accents_or_no_converter(self):
+        with mock.patch.object(board, "converter", return_value=None):
+            fake, code, out = self.add("## Decisa\u0303o\n\nAgain", [heading("Decisão")])
+        self.assertEqual((code, fake.writes()), (1, []), out)
+
+    def test_stopping_midway_says_how_much_was_added(self):
+        class Breaks(self.Page):
+            def __call__(self, path, body=None, method=None):
+                if method == "PATCH" and len(self.blocks) >= 100:
+                    raise board.BoardError("boom")
+                return super().__call__(path, body, method)
+        with mock.patch.object(self, "Page", Breaks):
+            _, code, out = self.add("\n".join(f"- line {n}" for n in range(150)), [])
+        self.assertEqual(code, 1)
+        self.assertIn("stopped midway, 100 of 150 blocks", out)
+
+    def test_a_page_without_what_was_sent_is_an_error(self):
+        with mock.patch.object(self, "Page", Fake):
+            _, code, out = self.add("text", [])
+        self.assertEqual(code, 1)
+        self.assertIn("does not have what was sent", out)
+
+    def test_pictures_are_uploaded(self):
+        with mock.patch.object(board, "with_uploads", side_effect=lambda blocks: blocks) as uploads:
+            self.add("text", [])
+        uploads.assert_called_once()
+
+    def test_empty_or_unreadable_file(self):
+        self.assertIn("has no text", self.add("\n", [])[2])
+        with tempfile.NamedTemporaryFile("wb", suffix=".md", delete=False) as handle:
+            handle.write(b"\xff\xfe\xff")
+        self.assertIn("cannot read", run(Fake({"ITEMS": [item_page(1, "a")]}), "body", "KTK-1", handle.name)[1])
 
     def test_check_writes_nothing(self):
         fake, code, out = self.add("text", [], "--check")

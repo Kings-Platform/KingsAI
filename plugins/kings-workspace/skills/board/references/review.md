@@ -7,7 +7,7 @@ to erase**: the history a card has stays in it.
 
 1. **Audit.** `board.py audit --project <page id>`: missing summary, type, project or icon, an item in another
    project than its epic, an epic and children that disagree, an empty page, a delivered card without its delivery
-   section. The rest needs reading: a status that doesn't match what happened, text that went stale.
+   section. An empty page is reported only when work started. The rest needs reading: a status that doesn't match what happened, text that went stale.
 2. **Direct fixes, one approval.** What a source proves goes to the user as one short table. Check each one against
    the board and the repository as they are now, since a list ages while it waits.
 3. **Decisions, one at a time.** Only what no source answers, each with a suggestion. Look it up before asking.
@@ -17,7 +17,9 @@ to erase**: the history a card has stays in it.
 ## Writing the missing text
 
 With many cards, one agent checks the sources and writes a **proposal file**; this session reviews the text and
-applies it with `body` and `set`. Tell the agent:
+applies it: `set` for fields, `body` for text that goes at the end. `board.py` doesn't edit text that is already
+on a page: a corrected passage, a ticked box or a callout on top is this session's job, one block at a time, through
+the tool the profile names (for Notion, the `notion-manage` skill) and after the user's approval. Tell the agent:
 
 - The standard first: the template, [card-body.md](card-body.md), the board profile, and two or three good cards of
   the same project as an example
