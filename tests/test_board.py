@@ -278,6 +278,34 @@ class CreateTests(unittest.TestCase):
             self.assertEqual(out.getvalue().count("!  "), 1)
             self.assertIn(expected, out.getvalue())
 
+    def evidence(self, data, profile=None):
+        base = {"source": "EVIDENCE", "id_property": "ID", "id_prefix": "EVD", "required": ["title", "item"], "properties": {
+            "title": {"name": "Name", "type": "title"}, "item": {"name": "Card", "type": "relation"},
+            "status": {"name": "Status", "type": "status", "default": "Waiting", "values": ["Waiting", "Approved"]}}}
+        card = item_page(7, "Card")
+        card["properties"]["Project"]["relation"] = [{"id": "proj-1"}]
+        project = {"id": "proj-1", "icon": {"type": "emoji", "emoji": "🍫"}, "properties": {}}
+        fake = Fake({"ITEMS": [card], "PROJECTS": [project]})
+        return fake, *run(fake, "evidence", write_json(data), profile=profile or {**PROFILE, "evidence": base})
+
+    def test_evidence_is_linked_to_its_card_and_waits_for_the_user(self):
+        fake, code, out = self.evidence({"title": "Shot", "item": "KTK-7", "body": "text"})
+        self.assertEqual(code, 0, out)
+        body = next(c[2] for c in fake.calls if c[1] == "/v1/pages")
+        self.assertEqual(body["parent"]["data_source_id"], "EVIDENCE")
+        self.assertEqual((body["properties"]["Card"], body["properties"]["Status"], body["icon"]["emoji"]),
+                         ({"relation": [{"id": "item-7"}]}, {"status": {"name": "Waiting"}}, "🍫"))
+
+    def test_evidence_cannot_be_born_approved(self):
+        fake, code, out = self.evidence({"title": "Shot", "item": "KTK-7", "status": "Approved"})
+        self.assertEqual((code, fake.writes()), (1, []))
+        self.assertIn("only one to approve", out)
+
+    def test_board_without_evidence_base_says_so(self):
+        _, code, out = self.evidence({"title": "Shot", "item": "KTK-7"}, PROFILE)
+        self.assertEqual(code, 1)
+        self.assertIn("no 'evidence' base", out)
+
     def test_epic_payload(self):
         fake = Fake(self.tables())
         data = {"title": "Big", "project": "proj-1", "summary": "goal"}

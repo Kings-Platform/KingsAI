@@ -3,6 +3,7 @@
 
     board.py item <item.json> [--check]            creates one item; --check only validates
     board.py epic <epic.json> [--check]            creates one epic; --check only validates
+    board.py evidence <evidence.json> [--check]    creates the evidence page of one item's PR
     board.py set <ID> field=value ...              changes fields of one item (or epic) by its human id
     board.py find [--epic ID] [--open] [--title TEXT] [--epics]
     board.py flow <EPIC-ID> --stages stages.json   redraws the epic's flow diagram on its page
@@ -29,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 TOOLS = ("notion-ntn",)
 SET_FIELDS = {"item": ("status", "stage", "pr", "branch", "version", "blocked", "blocked_reason", "parent", "epic"),
               "epic": ("status", "summary")}
-RELATIONS = {"epic": "epic", "parent": "item"}  # concept -> kind its human id points to
+RELATIONS = {"epic": "epic", "parent": "item", "item": "item"}  # concept -> kind its human id points to
 TEXT_LIMIT = 1900
 CHILDREN_LIMIT = 100
 
@@ -235,6 +236,8 @@ def validate(profile, kind, data, base):
     known = set(config["properties"]) | {"body", "body_file"}
     errors = [f"missing '{key}'" for key in config.get("required", []) if not data.get(key)]
     errors += [f"unknown field '{key}'" for key in data if key not in known]
+    if kind == "evidence" and "status" in data:
+        errors.append("status: an evidence is born waiting for the user, who is the only one to approve it")
     for concept, value in data.items():
         if concept in config["properties"] and isinstance(value, str):
             problem = check_value(profile, kind, concept, value)
@@ -428,6 +431,8 @@ def project_icon(project):
 
 
 def create(profile, kind, file, check):
+    if kind not in profile:
+        raise BoardError(f"profile: this board has no '{kind}' base")
     path = Path(file)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -437,20 +442,23 @@ def create(profile, kind, file, check):
     if errors:
         raise BoardError("\n".join(errors))
     config = profile[kind]
-    values = {}
+    values, project = {}, None
     for concept, setting in config["properties"].items():
         value = data.get(concept, setting.get("default"))
         if value in (None, ""):
             continue
-        if concept in RELATIONS and kind == "item":
-            value = [lookup(profile, value, RELATIONS[concept])[1]["id"]]
+        if concept in RELATIONS and kind != "epic":
+            page = lookup(profile, value, RELATIONS[concept])[1]
+            if kind == "evidence":
+                project = next(iter(decode(page, prop(profile, "item", "project"))), None)
+            value = [page["id"]]
         elif setting["type"] == "relation":
             value = [value]
         elif setting["type"] == "checkbox":
             value = flag(value)
         values[concept] = value
     epic_id = values.get("epic", [None])[0]
-    twin = open_duplicate(profile, kind, data["title"], epic_id)
+    twin = None if kind == "evidence" else open_duplicate(profile, kind, data["title"], epic_id)
     if twin:
         raise BoardError(f"already exists, open: {human_id(profile, kind, twin)} | "
                          f"{decode(twin, prop(profile, kind, 'status'))} | {data['title']}\n{twin['url']}")
@@ -466,7 +474,7 @@ def create(profile, kind, file, check):
     properties = {config["properties"][c]["name"]: encode(config["properties"][c], v) for c, v in values.items()}
     body = {"parent": {"type": "data_source_id", "data_source_id": config["source"]}, "properties": properties}
     blocks = with_uploads(blocks)
-    icon = project_icon(values.get("project", [None])[0])
+    icon = project_icon(project or values.get("project", [None])[0])
     if icon:
         body["icon"] = icon
     page = ntn("/v1/pages", body)
@@ -646,7 +654,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile", default=os.environ.get("KINGS_BOARD_FILE"))
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("item", "epic"):
+    for name in ("item", "epic", "evidence"):
         one = commands.add_parser(name)
         one.add_argument("file")
         one.add_argument("--check", action="store_true")
@@ -665,7 +673,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         profile = load_profile(args.profile)
-        if args.command in ("item", "epic"):
+        if args.command in ("item", "epic", "evidence"):
             create(profile, args.command, args.file, args.check)
         elif args.command == "set":
             set_fields(profile, args.id, args.pairs)

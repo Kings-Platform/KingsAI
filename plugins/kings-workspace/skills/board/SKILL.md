@@ -40,6 +40,7 @@ failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are refer
 | Look before creating | `board.py find [--epic FT-n] [--open] [--title TEXT] [--epics]` |
 | New epic | `board.py epic epic.json --check`, then `board.py epic epic.json` |
 | New item | `board.py item item.json --check`, then `board.py item item.json` |
+| New evidence page of a PR | `board.py evidence evidence.json` (the `pr-evidence` skill says what goes in it) |
 | Change an item | `board.py set KTK-n field=value ...` (status, stage, pr, branch, version, blocked, blocked_reason, parent, epic — `epic=FT-n` links an existing item to an epic); an epic takes status and summary |
 | Redraw the diagram | `board.py flow FT-n --stages stages.json` |
 | Can the epic close? | `board.py close-check FT-n` (reports only; closing is the user's call) |
@@ -48,6 +49,8 @@ failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are refer
 - `item.json`: `title`, `type`, `project`, `summary`, optional `status`, `stage`, `epic` (FT-n),
   `parent` (KTK-n), `priority`, `blocked`, `blocked_reason`, `pr`, `branch`, `version`, and the body
   as `body_file` (markdown, relative to the JSON) or `body`.
+- `evidence.json`: `title`, `item` (KTK-n) and the body. It takes the icon of the card's project and the
+  profile's default status; a `status` in the file is refused, because only the user approves an evidence.
 - `--check` validates required fields, allowed types and statuses, and that the epic and parent exist,
   without writing. It also refuses when an **open** item with the same title (exact match) already
   exists under the same epic, and prints it.
@@ -155,6 +158,8 @@ CLI). Property types supported: `title`, `rich_text`, `select`, `status`, `relat
 - `item` properties are the concepts above (each entry has the shape shown for `epic`); an epic keeps
   only the concepts its base has
 - `id_property` is a unique-id property, `id_prefix` its prefix; they turn `KTK-12` into a query
+- `evidence` is optional, a third base shaped like `epic`, with `title`, `status` and `item` (relation to the
+  card); a board without it has no `evidence` command
 - `status_map` decides open (not done, not skipped) and the diagram colours; every status of the board
   must appear in it
 - `project` is never defaulted: each item names its own
