@@ -242,6 +242,21 @@ class CreateTests(unittest.TestCase):
         self.assertEqual((alone["type"], alone["image"]["caption"][0]["text"]["content"]), ("image", "Main"))
         self.assertEqual([len(r["column_list"]["children"]) for r in (first, second)], [2, 2])
 
+    def test_side_puts_the_picture_on_the_left_and_its_text_on_the_right(self):
+        before, pair, after = self.body("above\n\n<side>\n![Bug](https://x.test/b.png)\n\n**What happens:** cut\n\n- one\n</side>\nbelow")
+        self.assertEqual((before["type"], after["type"]), ("paragraph", "paragraph"))
+        left, right = [c["column"]["children"] for c in pair["column_list"]["children"]]
+        self.assertEqual([b["type"] for b in left], ["image"])
+        self.assertEqual(right[0]["type"], "paragraph")
+
+    def test_a_side_without_picture_text_or_end_is_refused(self):
+        picture = "![Bug](https://x.test/b.png)"
+        for markdown, message in ((f"<side>\n{picture}", "without </side>"), (f"<side>\n{picture}\n</side>", "one picture first"),
+                                  ("<side>\ntext\n</side>", "one picture first"), ("<side>\n</side>", "one picture first"),
+                                  (f"<side>\n{picture}\n<details><summary>a</summary>x</details>\n</side>", "not tables, toggles")):
+            with self.subTest(markdown), self.assertRaisesRegex(board.BoardError, message):
+                self.body(markdown)
+
     def test_body_code_and_todo(self):
         code, done, todo = self.body("```python\n# a\n</details>\n```\n- [x] one\n- [ ] two")
         self.assertEqual((code["code"]["language"], code["code"]["rich_text"][0]["text"]["content"]), ("python", "# a\n</details>"))

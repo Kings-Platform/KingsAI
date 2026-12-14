@@ -328,6 +328,17 @@ def gallery(pictures):
         {"type": "column", "column": {"children": [item]}} for item in pair]}} for pair in pairs]
 
 
+def side(module, base, inside):
+    """A picture on the left and what it shows on the right."""
+    shown, *told = body_blocks(inside, module, base) or [{}]
+    if shown.get("type") != "image" or not told:
+        raise BoardError("body: <side> needs one picture first, then its text")
+    if any("kids" in block or block["type"] in ("table", "column_list") for block in told):
+        raise BoardError("body: <side> takes plain text and lists, not tables, toggles or more pictures side by side")
+    return {"type": "column_list", "column_list": {"children": [
+        {"type": "column", "column": {"children": children}} for children in ([shown], told)]}}
+
+
 def with_uploads(value):
     """Copies the blocks, sending each local picture to Notion."""
     if isinstance(value, list):
@@ -367,7 +378,7 @@ def body_blocks(markdown, module=None, base="."):
         line = lines[index].strip()
         opening = re.fullmatch(r">\s*\[!(\S+)\s+([a-z]+)\]", line)
         todo = re.fullmatch(r"- \[([ xX])\] (.+)", line)
-        if not (opening or todo or line.startswith(("```", "<details>")) or image.fullmatch(line)):
+        if not (opening or todo or line.startswith(("```", "<details>")) or line == "<side>" or image.fullmatch(line)):
             plain.append(lines[index])
             index += 1
             continue
@@ -392,6 +403,12 @@ def body_blocks(markdown, module=None, base="."):
             end = closing(lines, index)
             inside = "\n".join(lines[index:end + 1]).strip()
             blocks.append(toggle(module, base, inside[len("<details>"):-len("</details>")]))
+            index = end + 1
+        elif line == "<side>":
+            end = next((i for i in range(index + 1, len(lines)) if lines[i].strip() == "</side>"), None)
+            if end is None:
+                raise BoardError("body: <side> without </side>")
+            blocks.append(side(module, base, "\n".join(lines[index + 1:end])))
             index = end + 1
         else:
             pictures = []
