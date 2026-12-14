@@ -1,6 +1,6 @@
 ---
 name: board
-description: Generic board operations on the user's work board — create an epic and its items, link parent and child, set the stage, status and PR link, mark an item blocked, close the epic when its children close, and draw or redraw the epic's flow diagram. Use when the user says "create these cards", "cria a épica", "move the card to in progress", "link the PR to the card", "mark it blocked", "close the epic", "redesenha o fluxo", "update the board", or when the tpo skill hands over an approved breakdown. Resolves the board through the KINGS_BOARD named path; every tool-specific detail comes from that profile.
+description: Generic board operations on the user's work board — create an epic and its items, link parent and child, set the stage, status and PR link, mark an item blocked, close the epic when its children close, draw or redraw the epic's flow diagram, and review a whole project's cards for what is missing, wrong or out of date. Use when the user says "create these cards", "cria a épica", "move the card to in progress", "link the PR to the card", "mark it blocked", "close the epic", "redesenha o fluxo", "update the board", "review the board of project X", "fill in the empty cards", "revisa o board", "padroniza os cards", or when the tpo skill hands over an approved breakdown. Resolves the board through the KINGS_BOARD named path; every tool-specific detail comes from that profile.
 ---
 
 # Board
@@ -41,7 +41,9 @@ failed, and ends with `STATUS: OK` or `STATUS: ERROR`. Items and epics are refer
 | New epic | `board.py epic epic.json --check`, then `board.py epic epic.json` |
 | New item | `board.py item item.json --check`, then `board.py item item.json` |
 | New evidence page of a PR | `board.py evidence evidence.json` (the `pr-evidence` skill says what goes in it) |
-| Change an item | `board.py set KTK-n field=value ...` (status, stage, pr, branch, version, blocked, blocked_reason, parent, epic — `epic=FT-n` links an existing item to an epic); an epic takes status and summary |
+| Change an item | `board.py set KTK-n field=value ...` (status, stage, pr, branch, version, blocked, blocked_reason, parent, epic, type, summary, priority, project — `epic=FT-n` links an existing item to an epic; `project=<page id>` also gives the project's icon to a page without one); an epic takes status, summary and project |
+| Add text to an existing page | `board.py body KTK-n body.md --check`, then without `--check` (goes after what is there; a section that already exists is refused) |
+| What is missing or wrong | `board.py audit --project <page id>` or `--epic FT-n` (read only; `--no-body` skips reading the pages) |
 | Redraw the diagram | `board.py flow FT-n --stages stages.json` |
 | Can the epic close? | `board.py close-check FT-n` (reports only; closing is the user's call) |
 
@@ -93,6 +95,12 @@ with `scripts/flow.py`:
 `flow.py` also runs alone: `echo '<json>' | python3 "${CLAUDE_PLUGIN_ROOT}/skills/board/scripts/flow.py"`
 with `stages`, `edges` and `cards` (`{"id", "stage", "status"}` with `done`, `in progress`, `to do`).
 
+## Reviewing a whole project
+
+Cards that are incomplete, in the wrong place or out of date: follow
+[references/review.md](references/review.md). It starts with `audit`, and nothing is written before the user
+sees the list.
+
 ## 4. Card body and status rules
 
 The body follows `templates/item.md`: a **Why** callout (**The problem** for a bug), a **Done when**
@@ -109,7 +117,7 @@ placeholders; drop a section that has nothing in it, never leave a placeholder i
 | Merge confirmed **on GitHub** and the user's ok | done, with the version when released |
 | An item with several PRs | closes with the **last** PR |
 | A spike | closes when its written conclusion is delivered |
-| The parent epic | closes only with the user's confirmation, after `close-check` shows every child done or skipped; leftover backlog is discarded or detached first |
+| The parent epic | closes only with the user's confirmation, after `close-check` shows every child done or skipped; leftover backlog is discarded, detached or made an idea for later (`optional_types`) first |
 | Dropped work | discarded with `blocked_reason` saying why; never deleted |
 
 A board may have **more than one done status** (delivered work and a study that only ended, for
@@ -160,6 +168,10 @@ CLI). Property types supported: `title`, `rich_text`, `select`, `status`, `relat
 - `id_property` is a unique-id property, `id_prefix` its prefix; they turn `KTK-12` into a query
 - `evidence` is optional, a third base shaped like `epic`, with `title`, `status` and `item` (relation to the
   card); a board without it has no `evidence` command
+- `item.optional_types` (optional): types that stay linked to an epic with no commitment to do them, such as an
+  idea for later; `close-check` and `audit` don't let them hold the epic
+- `item.delivery` (optional): `{"heading": "Delivery", "statuses": ["Delivered"]}`, the section that `audit`
+  expects in a card with one of those statuses
 - `status_map` decides open (not done, not skipped) and the diagram colours; every status of the board
   must appear in it
 - `project` is never defaulted: each item names its own

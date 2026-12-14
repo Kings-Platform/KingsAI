@@ -391,6 +391,15 @@ class SetTests(unittest.TestCase):
         _, _, body = next(c for c in fake.calls if c[0] == "PATCH")
         self.assertEqual(list(body["properties"].values()), [{"relation": [{"id": "epic-1"}]}])
 
+    def test_set_project_also_gives_the_icon_when_there_is_none(self):
+        fake = self.fake()
+        with mock.patch.object(board, "project_icon", return_value={"type": "emoji", "emoji": "x"}):
+            code, out = run(fake, "set", "KTK-7", "project=proj-1", "summary=why")
+        self.assertEqual(code, 0, out)
+        _, _, body = next(c for c in fake.calls if c[0] == "PATCH")
+        self.assertEqual(body["properties"]["Project"], {"relation": [{"id": "proj-1"}]})
+        self.assertEqual(body["icon"], {"type": "emoji", "emoji": "x"})
+
     def test_unchanged_is_skipped(self):
         fake = self.fake()
         code, out = run(fake, "set", "KTK-7", "status=Backlog")
@@ -499,6 +508,95 @@ class CloseCheckTests(unittest.TestCase):
         tables = {"EPICS": [epic_page(1, "Epic one")], "ITEMS": [item_page(1, "a", "Done", "epic-1")]}
         code, out = run(Fake(tables), "close-check", "FT-1")
         self.assertIn("waits for the user's confirmation", out)
+
+
+    def test_an_idea_for_later_does_not_hold_the_epic(self):
+        idea = item_page(2, "later", "Backlog", "epic-1")
+        idea["properties"]["Type"] = {"select": {"name": "Idea"}}
+        tables = {"EPICS": [epic_page(1, "Epic one")], "ITEMS": [item_page(1, "a", "Done", "epic-1"), idea]}
+        out = run(Fake(tables), "close-check", "FT-1", profile=REVIEW)[1]
+        self.assertIn("=  KTK-2 | later | an idea for later", out)
+        self.assertIn("all 2 children done or skipped (1 for later)", out)
+        self.assertIn("1 of 2 children not done", run(Fake(tables), "close-check", "FT-1")[1])
+
+
+REVIEW = {**PROFILE, "item": {**PROFILE["item"], "optional_types": ["Idea"],
+                              "delivery": {"heading": "Delivery", "statuses": ["Done"]}}}
+
+
+def heading(value):
+    return {"id": f"h-{value}", "type": "heading_2", "heading_2": {"rich_text": text(value)}}
+
+
+def complete(page, project="proj-1"):
+    page["icon"] = {"type": "emoji", "emoji": "x"}
+    page["properties"]["Project"] = {"relation": [{"id": project}]}
+    for name in ("Summary", "Goal"):
+        if name in page["properties"]:
+            page["properties"][name] = {"rich_text": text("s")}
+    return page
+
+
+class AuditTests(unittest.TestCase):
+    def audit(self, items, epic=None, blocks=(heading("Delivery"),), *flags):
+        fake = Fake({"EPICS": [epic or complete(epic_page(1, "Epic one", "Doing"))], "ITEMS": items}, list(blocks))
+        code, out = run(fake, "audit", "--epic", "FT-1", *flags, profile=REVIEW)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(fake.writes(), [])
+        return out
+
+    def test_complete_item_is_not_listed(self):
+        out = self.audit([complete(item_page(1, "a", "Done", "epic-1")), complete(item_page(2, "b", "Doing", "epic-1"))])
+        self.assertIn("1 epics and 2 items read, 0 with something", out)
+
+    def test_missing_fields_and_wrong_project(self):
+        out = self.audit([item_page(1, "bare", "Backlog", "epic-1"),
+                          complete(item_page(2, "lost", "Backlog", "epic-1"), "proj-2")])
+        self.assertIn("KTK-1 | Backlog | bare | no summary; no project; no icon", out)
+        self.assertIn("KTK-2 | Backlog | lost | project is not the one of FT-1", out)
+
+    def test_body_is_checked_only_when_work_started(self):
+        items = [complete(item_page(1, "a", "Done", "epic-1")), complete(item_page(2, "b", "Backlog", "epic-1"))]
+        self.assertIn("KTK-1 | Done | a | empty page", out := self.audit(items, None, []))
+        self.assertNotIn("KTK-2", out)
+        self.assertIn("no 'Delivery' section", self.audit(items, None, [heading("Other")]))
+        self.assertNotIn("KTK-1", self.audit(items, None, [], "--no-body"))
+
+    def test_epic_and_children_that_disagree(self):
+        done = complete(item_page(1, "a", "Done", "epic-1"))
+        self.assertIn("FT-1 | Doing | Epic one | open, with every child done", self.audit([done]))
+        late = complete(item_page(2, "b", "Doing", "epic-1"))
+        self.assertIn("open, but FT-1 is closed", self.audit([late], complete(epic_page(1, "Epic one", "Done"))))
+
+
+class BodyTests(unittest.TestCase):
+    class Page(Fake):
+        def __call__(self, path, body=None, method=None):
+            answer = super().__call__(path, body, method)
+            if method == "PATCH" and path.endswith("/children"):
+                self.blocks = self.blocks + [{**b, "id": f"new-{n}"} for n, b in enumerate(body["children"])]
+            return answer
+
+    def add(self, markdown, blocks, *flags):
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as handle:
+            handle.write(markdown)
+        fake = self.Page({"ITEMS": [item_page(1, "a", "Done")]}, blocks)
+        return fake, *run(fake, "body", "KTK-1", handle.name, *flags)
+
+    def test_adds_after_what_is_there(self):
+        fake, code, out = self.add("## Delivery\n\nDone in one PR", [heading("Other")])
+        self.assertEqual(code, 0, out)
+        self.assertEqual([w[0] for w in fake.writes()], ["PATCH"])
+        self.assertEqual(fake.blocks[0]["id"], "h-Other")
+
+    def test_a_section_that_exists_is_refused(self):
+        fake, code, out = self.add("## Delivery\n\nAgain", [heading("Delivery")])
+        self.assertEqual((code, fake.writes()), (1, []))
+        self.assertIn("already has the section delivery", out)
+
+    def test_check_writes_nothing(self):
+        fake, code, out = self.add("text", [], "--check")
+        self.assertEqual((code, fake.writes()), (0, []))
 
 
 class FindTests(unittest.TestCase):

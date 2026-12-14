@@ -8,6 +8,8 @@
     board.py find [--epic ID] [--open] [--title TEXT] [--epics]
     board.py flow <EPIC-ID> --stages stages.json   redraws the epic's flow diagram on its page
     board.py close-check <EPIC-ID>                 says whether every child is done or skipped
+    board.py audit --project PAGE | --epic ID [--no-body]   lists what is missing or wrong, changes nothing
+    board.py body <ID> <body.md> [--check]         adds text at the end of a page, never over what is there
 
 The profile is the file named by --profile or by the KINGS_BOARD_FILE environment variable; its schema
 is in the board skill. Output lines start with `+` created, `~` changed, `=` unchanged, `!` refused or
@@ -28,8 +30,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOLS = ("notion-ntn",)
-SET_FIELDS = {"item": ("status", "stage", "pr", "branch", "version", "blocked", "blocked_reason", "parent", "epic"),
-              "epic": ("status", "summary")}
+SET_FIELDS = {"item": ("status", "stage", "pr", "branch", "version", "blocked", "blocked_reason", "parent", "epic",
+                       "project", "type", "summary", "priority"),
+              "epic": ("status", "summary", "project")}
 RELATIONS = {"epic": "epic", "parent": "item", "item": "item"}  # concept -> kind its human id points to
 TEXT_LIMIT = 1900
 CHILDREN_LIMIT = 100
@@ -526,7 +529,9 @@ def set_fields(profile, human, pairs):
         if problem:
             raise BoardError(problem)
         if setting["type"] == "relation":
-            value = [lookup(profile, raw, RELATIONS[concept])[1]["id"]] if raw else []
+            if concept in RELATIONS:
+                raw = lookup(profile, raw, RELATIONS[concept])[1]["id"] if raw else ""
+            value = [page_id(raw)] if raw else []
         elif setting["type"] == "checkbox":
             value = flag(raw)
         else:
@@ -539,11 +544,24 @@ def set_fields(profile, human, pairs):
     if not payload:
         print(f"=  {label} | no change")
         return
-    updated = ntn(f"/v1/pages/{page['id']}", {"properties": payload}, "PATCH")
+    body = {"properties": payload}
+    if wanted.get("project", (None, []))[1] and not page.get("icon"):
+        icon = project_icon(wanted["project"][1][0])
+        if icon:
+            body["icon"] = icon
+            changes.append("icon: - -> the project's")
+    updated = ntn(f"/v1/pages/{page['id']}", body, "PATCH")
     for concept, (setting, value) in wanted.items():
         if decode(updated, setting) != value:
             raise BoardError(f"{label}: '{concept}' did not stick after writing")
     print(f"~  {label} | " + "; ".join(changes))
+
+
+def page_id(value):
+    """A page id with its dashes, so that it compares equal to what the API returns."""
+    digits = value.replace("-", "").lower()
+    return "-".join((digits[:8], digits[8:12], digits[12:16], digits[16:20], digits[20:])) \
+        if re.fullmatch(r"[0-9a-f]{32}", digits) else value
 
 
 def find(profile, epic, only_open, title, epics):
@@ -574,16 +592,142 @@ def epic_items(profile, epic):
 def close_check(profile, epic):
     page, items = epic_items(profile, epic)
     label = f"{human_id(profile, 'epic', page)} | {title_of(profile, 'epic', page)}"
-    pending = [i for i in items if is_open(profile, decode(i, prop(profile, "item", "status")))]
+    still_open = [i for i in items if is_open(profile, decode(i, prop(profile, "item", "status")))]
+    ideas = [i for i in still_open if is_idea(profile, i)]
+    pending = [i for i in still_open if i not in ideas]
+    for item in ideas:
+        print(f"=  {human_id(profile, 'item', item)} | {title_of(profile, 'item', item)} | an idea for later: "
+              "doesn't hold the epic")
     for item in pending:
         print(f"!  {human_id(profile, 'item', item)} | {decode(item, prop(profile, 'item', 'status'))} | "
               f"{title_of(profile, 'item', item)}")
     if pending:
         print(f"=  {label} | {len(pending)} of {len(items)} children not done or skipped: keep it open")
     elif items:
-        print(f"+  {label} | all {len(items)} children done or skipped: closing waits for the user's confirmation")
+        rest = f" ({len(ideas)} for later)" if ideas else ""
+        print(f"+  {label} | all {len(items)} children done or skipped{rest}: closing waits for the user's confirmation")
     else:
         print(f"=  {label} | no children")
+
+
+# Reviewing what exists
+
+def is_idea(profile, item):
+    """An item of a type that the profile keeps linked to an epic without any commitment to do it."""
+    types = profile["item"].get("optional_types")
+    return bool(types) and decode(item, prop(profile, "item", "type")) in types
+
+
+def has_content(blocks):
+    return any(block["type"] != "paragraph" or plain(block).strip() for block in blocks)
+
+
+def headings(blocks):
+    """Text of every heading, lowercase."""
+    return {plain(block).strip().lower() for block in blocks if block["type"].startswith("heading_")}
+
+
+def item_problems(profile, item, epics, read_body):
+    """What is missing or contradictory in one item, from its fields and, when asked, its page."""
+    value = {concept: decode(item, setting) for concept, setting in profile["item"]["properties"].items()
+             if concept in ("status", "summary", "type", "epic", "project")}
+    problems = [f"no {concept}" for concept in ("summary", "type", "project") if concept in value and not value[concept]]
+    if not item.get("icon"):
+        problems.append("no icon")
+    epic = epics.get(next(iter(value.get("epic") or []), None))
+    if epic and "project" in value:
+        owner = decode(epic, prop(profile, "epic", "project"))
+        if owner and value["project"] and not set(owner) & set(value["project"]):
+            problems.append(f"project is not the one of {human_id(profile, 'epic', epic)}")
+    group = status_class(profile, value["status"])
+    if epic and group not in ("done", "skipped") and not is_idea(profile, item) \
+            and status_class(profile, decode(epic, prop(profile, "epic", "status"))) in ("done", "skipped"):
+        problems.append(f"open, but {human_id(profile, 'epic', epic)} is closed")
+    if read_body and group in ("done", "in progress"):
+        blocks = children(item["id"])
+        delivery = profile["item"].get("delivery") or {}
+        if not has_content(blocks):
+            problems.append("empty page")
+        elif value["status"] in delivery.get("statuses", []) and delivery["heading"].lower() not in headings(blocks):
+            problems.append(f"no '{delivery['heading']}' section")
+    return problems
+
+
+def epic_problems(profile, epic, items, read_body):
+    problems = [f"no {concept}" for concept in ("summary", "project") if not decode(epic, prop(profile, "epic", concept))]
+    if not epic.get("icon"):
+        problems.append("no icon")
+    group = status_class(profile, decode(epic, prop(profile, "epic", "status")))
+    if group == "in progress":
+        committed = [i for i in items if not is_idea(profile, i)]
+        if committed and not any(is_open(profile, decode(i, prop(profile, "item", "status"))) for i in committed):
+            problems.append("open, with every child done or skipped")
+    if read_body and group in ("done", "in progress") and not has_content(children(epic["id"])):
+        problems.append("empty page")
+    return problems
+
+
+def audit(profile, project, epic, read_body):
+    """Read only: one line per epic or item with something missing or wrong."""
+    if epic:
+        page, items = epic_items(profile, epic)
+        epics = [page]
+    else:
+        target = page_id(project)
+        epics, items = (rows(profile[kind]["source"], {"property": prop(profile, kind, "project")["name"],
+                                                      "relation": {"contains": target}}) for kind in ("epic", "item"))
+        # An item in the wrong project is only found through its epic.
+        known, ours = {i["id"] for i in items}, {e["id"] for e in epics}
+        link = prop(profile, "item", "epic")
+        items += [i for i in rows(profile["item"]["source"], {"property": link["name"],
+                                                              "relation": {"is_not_empty": True}})
+                  if i["id"] not in known and ours & set(decode(i, link))]
+    by_id, link, wrong = {e["id"]: e for e in epics}, prop(profile, "item", "epic"), 0
+    for item in items:
+        for other in decode(item, link):
+            if other not in by_id:
+                by_id[other] = ntn(f"/v1/pages/{other}")
+    found = [("epic", e, epic_problems(profile, e, [i for i in items if e["id"] in decode(i, link)], read_body))
+             for e in epics]
+    found += [("item", i, item_problems(profile, i, by_id, read_body)) for i in items]
+    for kind, page, problems in found:
+        if problems:
+            wrong += 1
+            print(f"!  {human_id(profile, kind, page)} | {decode(page, prop(profile, kind, 'status'))} | "
+                  f"{title_of(profile, kind, page)} | {'; '.join(problems)} | {page['url']}")
+    print(f"=  {len(epics)} epics and {len(items)} items read, {wrong} with something to look at")
+
+
+def add_body(profile, human, file, check):
+    """Adds markdown at the end of an existing page. What is already there is never touched."""
+    kind, page = lookup(profile, human)
+    label = f"{human_id(profile, kind, page)} | {title_of(profile, kind, page)}"
+    path = Path(file)
+    try:
+        blocks = body_blocks(path.read_text(encoding="utf-8"), base=path.parent)
+    except OSError as error:
+        raise BoardError(f"cannot read {file}: {error}")
+    if not blocks:
+        raise BoardError(f"{file} has no text")
+    before = children(page["id"])
+    twice = headings(before) & headings(blocks_as_read(blocks))
+    if twice:
+        raise BoardError(f"{label}: the page already has the section {', '.join(sorted(twice))}; nothing was added")
+    if check:
+        print(f"=  {label} | ok to add {len(blocks)} blocks after the {len(before)} there")
+        return
+    append(page["id"], with_uploads(blocks))
+    after = children(page["id"])
+    if [b["id"] for b in after[:len(before)]] != [b["id"] for b in before] or len(after) != len(before) + len(blocks):
+        raise BoardError(f"{label}: the page does not have what was sent; read it before trying again")
+    print(f"~  {label} | {len(blocks)} blocks added | {page['url']}")
+
+
+def blocks_as_read(blocks):
+    """Blocks about to be sent, with the `plain_text` the API returns, so both sides compare alike."""
+    return [{"type": b["type"], b["type"]: {"rich_text": [{"plain_text": t["text"]["content"]}
+                                                          for t in b[b["type"]].get("rich_text", [])]}}
+            for b in blocks if b["type"].startswith("heading_")]
 
 
 # Flow diagram
@@ -687,6 +831,15 @@ def main(argv=None):
     one.add_argument("id")
     one.add_argument("--stages", required=True)
     commands.add_parser("close-check").add_argument("id")
+    one = commands.add_parser("audit")
+    scope = one.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--project")
+    scope.add_argument("--epic")
+    one.add_argument("--no-body", action="store_true")
+    one = commands.add_parser("body")
+    one.add_argument("id")
+    one.add_argument("file")
+    one.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     try:
         profile = load_profile(args.profile)
@@ -698,6 +851,10 @@ def main(argv=None):
             find(profile, args.epic, args.open, args.title, args.epics)
         elif args.command == "flow":
             flow(profile, args.id, args.stages)
+        elif args.command == "audit":
+            audit(profile, args.project, args.epic, not args.no_body)
+        elif args.command == "body":
+            add_body(profile, args.id, args.file, args.check)
         else:
             close_check(profile, args.id)
     except (BoardError, KeyError) as error:

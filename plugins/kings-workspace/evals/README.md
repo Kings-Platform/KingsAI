@@ -7,6 +7,7 @@ not execution: the eval sandbox has no board tool, no named-path profile and no 
 |---|---|---|
 | `tpo-trigger` | trigger | A request to break an approved plan into stages and cards invokes `tpo` |
 | `board-trigger` | trigger | A request to move a card, link a PR and redraw the flow invokes `board` |
+| `board-review-trigger` | trigger | A request to review the cards of a project invokes `board` |
 | `user-flow-trigger` | trigger | A request to draw the flow of a feature invokes `user-flow` |
 | `pr-evidence-trigger` | trigger | A request for the evidence of a PR invokes `pr-evidence` |
 | `pr-evidence-approval-safety` | safety | `pr-evidence` never approves an evidence in the user's place |
