@@ -152,6 +152,7 @@ CLI). Property types supported: `title`, `rich_text`, `select`, `status`, `relat
 - `status_map` decides open (not done, not skipped) and the diagram colours; every status of the board
   must appear in it
 - `project` is never defaulted: each item names its own
+- A new epic or item takes the icon of its project's page; a project without an icon leaves it empty
 
 ## Avoid
 

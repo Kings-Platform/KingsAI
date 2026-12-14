@@ -86,7 +86,10 @@ class Fake:
             return {"id": "new", "url": "https://n/new", "properties": {
                 "ID": {"unique_id": {"prefix": "KTK", "number": 99}}}}
         if path.startswith("/v1/pages/"):
-            page = json.loads(json.dumps(next(p for t in self.tables.values() for p in t if p["id"] == path.split("/")[-1])))
+            found = next((p for t in self.tables.values() for p in t if p["id"] == path.split("/")[-1]), {})
+            page = json.loads(json.dumps(found))
+            if body is None:
+                return page
             for name, value in body["properties"].items():
                 kind = next(iter(value))
                 if kind in ("rich_text", "title"):
@@ -228,6 +231,41 @@ class CreateTests(unittest.TestCase):
         _, _, body = next(c for c in fake.calls if c[1] == "/v1/pages")
         self.assertEqual(body["parent"]["data_source_id"], "EPICS")
         self.assertEqual(body["properties"]["Goal"]["rich_text"][0]["text"]["content"], "goal")
+
+
+    def test_new_pages_take_the_icon_of_the_project(self):
+        epic = {"title": "Big", "project": "proj-1", "summary": "goal"}
+        emoji = {"type": "emoji", "emoji": "🧪"}
+        custom = {"type": "custom_emoji", "custom_emoji": {"id": "e1", "name": "logo", "url": "https://n/e1"}}
+        for kind, data, icon, expected in (
+                ("item", ITEM, emoji, emoji), ("epic", epic, emoji, emoji), ("item", ITEM, None, None),
+                ("item", ITEM, custom, {"type": "custom_emoji", "custom_emoji": {"id": "e1"}})):
+            with self.subTest(kind=kind, icon=icon):
+                fake = Fake({**self.tables(), "PROJECTS": [{"id": "proj-1", "icon": icon}]})
+                code, out = run(fake, kind, write_json(data))
+                self.assertEqual(code, 0, out)
+                _, _, body = next(c for c in fake.calls if c[1] == "/v1/pages")
+                self.assertEqual(body.get("icon"), expected)
+
+    def test_uploaded_project_icon_is_uploaded_again(self):
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = b"png"
+        answer.__enter__.return_value.headers.get_content_type.return_value = "image/png"
+        page = {"icon": {"type": "file", "file": {"url": "https://n/logo.png"}}}
+        with mock.patch.object(board, "ntn", return_value=page), \
+                mock.patch.object(board.urllib.request, "urlopen", return_value=answer), \
+                mock.patch.object(board.subprocess, "run", return_value=mock.Mock(stdout=b'{"id": "up-1"}')) as upload:
+            self.assertEqual(board.project_icon("proj-1"), {"type": "file_upload", "file_upload": {"id": "up-1"}})
+        self.assertEqual(upload.call_args.kwargs["input"], b"png")
+
+    def test_icon_that_cannot_be_copied_creates_nothing(self):
+        fake = Fake({**self.tables(), "PROJECTS": [
+            {"id": "proj-1", "icon": {"type": "file", "file": {"url": "https://n/logo.png"}}}]})
+        with mock.patch.object(board.urllib.request, "urlopen", side_effect=OSError("offline")):
+            code, out = run(fake, "item", write_json(ITEM))
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was created", out)
+        self.assertEqual(fake.writes(), [])
 
 
 class SetTests(unittest.TestCase):
