@@ -107,8 +107,12 @@ placeholder in a card.
 | The parent epic | closes only with the user's confirmation, after `close-check` shows every child done or skipped; leftover backlog is discarded or detached first |
 | Dropped work | discarded with `blocked_reason` saying why; never deleted |
 
+A board may have **more than one done status** (delivered work and a study that only ended, for
+instance). Which one a card takes is the profile's rule: read it before closing a card, and never
+assume the first value of `status_map.done`.
+
 GitHub automations can close a card too early (a merged PR of a multi-PR item, for instance):
-recheck the status after a merge and reopen if it is wrong.
+recheck the status after a merge, and reopen it or set the right done status.
 
 ## 5. The board profile: `board.json`
 
