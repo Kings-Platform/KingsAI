@@ -46,6 +46,8 @@ class BoardError(RuntimeError):
 # Notion through the ntn CLI
 
 def ntn(path, body=None, method=None):
+    # A POST that creates is never repeated after a 5xx: Notion may have created the page already.
+    creating = (method or ("POST" if body is not None else "GET")) == "POST" and not path.endswith(("/query", "/search"))
     command = ["ntn", "api", path]
     if body is not None:
         command += ["-X", method or "POST", "-d", "@-"]
@@ -67,7 +69,10 @@ def ntn(path, body=None, method=None):
         if data.get("object") != "error":
             time.sleep(0.35)
             return data
-        if data.get("status") not in (429, 500, 502, 503, 504):
+        status = data.get("status")
+        if creating and status in (500, 502, 503, 504):
+            raise BoardError(f"{path}: {data.get('message')} (the page may have been created: look for it before trying again)")
+        if status not in (429, 500, 502, 503, 504):
             break
         time.sleep(2 ** attempt)
     raise BoardError(f"{path}: {data.get('message')}")
@@ -273,18 +278,34 @@ def callout(rich, emoji, color, lines):
                                            "icon": {"type": "emoji", "emoji": emoji}}}
 
 
+def installed_converters():
+    """notion_blocks.py of every installed kings-general, the newest version first."""
+    try:
+        plugins = json.loads((Path.home() / ".claude/plugins/installed_plugins.json").read_text()).get("plugins", {})
+    except (OSError, ValueError):
+        return []
+    found = []
+    for name, entries in plugins.items():
+        if name.split("@")[0] != "kings-general":
+            continue
+        for entry in entries:
+            version = tuple(int(n) if n.isdigit() else 0 for n in re.split(r"[.+-]", str(entry.get("version", ""))))
+            found.append((version, Path(entry.get("installPath", "")) / "skills/notion-manage/scripts/notion_blocks.py"))
+    return [path for _, path in sorted(found, key=lambda pair: pair[0], reverse=True)]
+
+
 def converter():
-    """The kings-general notion_blocks.py, when it can be found; None means plain paragraphs."""
+    """The kings-general notion_blocks.py; None (after a warning) means plain paragraphs."""
     candidates = [os.environ.get("NOTION_BLOCKS", ""),
-                  str(HERE.parents[3] / "kings-general/skills/notion-manage/scripts/notion_blocks.py")]
-    home = Path.home() / ".claude/plugins"
-    candidates += [str(p) for p in sorted(home.glob("**/kings-general/**/notion_blocks.py"))] if home.is_dir() else []
+                  str(HERE.parents[3] / "kings-general/skills/notion-manage/scripts/notion_blocks.py"),
+                  *map(str, installed_converters())]
     for path in candidates:
         if path and Path(path).is_file():
             spec = importlib.util.spec_from_file_location("notion_blocks", path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             return module
+    print("! kings-general is not installed: the body goes as plain paragraphs, with no tables, headings or toggles")
     return None
 
 

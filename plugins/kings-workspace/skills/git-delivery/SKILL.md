@@ -42,14 +42,15 @@ A change asked in the review → commit on the same branch; title or body → `A
 1. The user approved **that** PR, on GitHub or in the chat, and every check is green. An approval never covers
    another PR; "wrap it up" is not an approval. A project may give a standing permission (sync PRs, for
    instance): it is written in the project's rules
-2. `pr-operator` with `ACTION: merge` and the repository's method
+2. `pr-operator` with `ACTION: merge` and the repository's method. A PR that lists no checks is refused as not
+   green; `NO_CHECKS: yes` is only for a repository or PR known to have none
 3. The card, when there is one, is closed with the `board` skill
 
 ## Stacked PRs
 
 Two ordinary PRs, the second with the branch of the first as its base. Merge from the top of the stack down to
 the base. A repository whose CI only runs for PRs to `main` gives the second one no checks until the first is
-merged: say it.
+merged: say it, and merge it with `NO_CHECKS: yes`.
 
 ## Sync a branch
 

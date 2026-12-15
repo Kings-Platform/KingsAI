@@ -21,13 +21,25 @@ MARKUP = re.compile(r'\{color=|</?synced[-_]block|</?table|<h[1-4]\b|</?callout|
 COLOR = re.compile(r'\s*\\?\{color=\\?"([a-z]+)(_bg)?\\?"\\?\}\s*$')
 
 
+class NotionError(RuntimeError):
+    pass
+
+
 def ntn(path, body=None, method="GET"):
     args = ["perl", "-e", "alarm 90; exec @ARGV", "ntn", "api", path]
     if body is not None:
         args += ["-X", method, "-d", "@-"]
     run = subprocess.run(args, input=json.dumps(body) if body is not None else None,
                          stdin=None if body is not None else subprocess.DEVNULL, capture_output=True, text=True)
-    return json.loads(run.stdout) if run.stdout.strip().startswith("{") else {}
+    try:
+        data = json.loads(run.stdout)
+    except ValueError:
+        data = None
+    # A call that failed (no login, no network, an API error) must never read as an empty, clean page.
+    if not isinstance(data, dict) or data.get("object") == "error":
+        detail = data.get("message") if isinstance(data, dict) else (run.stderr or run.stdout).strip()[:200]
+        raise NotionError(f"{path}: {detail or 'ntn failed'}")
+    return data
 
 
 def children(block_id):
@@ -106,6 +118,13 @@ def main():
     fix = "--fix" in sys.argv
     if not args:
         sys.exit(__doc__)
+    try:
+        execute(args, fix)
+    except NotionError as error:
+        sys.exit(f"ERROR: {error}")
+
+
+def execute(args, fix):
     if args[0] == "--tree":
         for block, depth in walk(args[1]):
             color = block.get(block["type"], {}).get("color", "")

@@ -23,6 +23,7 @@ remove a label that was not given, never merge unless `ACTION: merge`. On anythi
 - `CHECK`: command that checks a PR against the project's rules, with `<PR>` where the number goes (optional)
 - `AS_USER`: `yes` when the user wrote part of the code and signs the PR (optional)
 - `METHOD`: `squash` or `merge` (`merge`)
+- `NO_CHECKS`: `yes` when the repository has no checks for this PR and the session says so (`merge`, optional)
 
 A required value missing → `STATUS: ERROR`, say which.
 
@@ -66,7 +67,7 @@ No `CHECK` in the input → skip the steps that run it, and `audit` is `STATUS: 
 ## ACTION: merge
 
 1. `gh pr view <PR> -R <REPO> --json state,isDraft,mergeable -q '[.state,.isDraft,.mergeable]|@tsv'` must be `OPEN`, `false`, `MERGEABLE`. Anything else → `STATUS: ERROR` (say which).
-2. `gh pr checks <PR> -R <REPO>`: every line must be `pass` or `skipping`. A `fail` or `pending` → `STATUS: ERROR` with the line.
+2. `gh pr checks <PR> -R <REPO>`: at least one line, and every line `pass` or `skipping`. A `fail` or `pending` → `STATUS: ERROR` with the line. No line at all is not green → `STATUS: ERROR` ("no checks listed"), unless the input has `NO_CHECKS: yes`.
 3. `gh api repos/<REPO> --jq '[.allow_squash_merge,.allow_merge_commit]|@tsv'` → `METHOD` is `false` and the other
    is `true`: use the other, and say so.
 4. `gh pr merge <PR> -R <REPO> <--squash or --merge>`

@@ -6,7 +6,7 @@
 ## Regras do repo
 
 - Conteúdo dos plugins (skills, agentes, `claude-md/`) e README em **inglês**; docs de decisão em `docs/` em português.
-- **Nada que cite empresa, cliente ou pessoa** — isso vai pra marketplace privado (ex.: `Kings-AI-Novibet`) ou pro arquivo pessoal privado.
+- **Nada que cite empresa, cliente ou pessoa** — isso vai pra marketplace privado (ex.: `Acme-AI`) ou pro arquivo pessoal privado.
 - Skill: a `description` é o gatilho — dizer **quando** usar, com as frases que o usuário falaria.
 - Agente: `tools` mínimo pro trabalho dele.
 - Validar antes de commitar e testar instalação num config temporário: seção "Validating" do README.
