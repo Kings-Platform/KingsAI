@@ -3,6 +3,7 @@ import io
 import json
 import pathlib
 import re
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -715,6 +716,65 @@ class BodyTests(unittest.TestCase):
     def test_check_writes_nothing(self):
         fake, code, out = self.add("text", [], "--check")
         self.assertEqual((code, fake.writes()), (0, []))
+
+
+class NtnTests(unittest.TestCase):
+    bad_gateway = {"object": "error", "status": 502, "message": "bad gateway"}
+
+    def call(self, answers, *args):
+        replies = [subprocess.CompletedProcess([], 0, json.dumps(a), "") for a in answers]
+        with mock.patch.object(board.subprocess, "run", side_effect=replies) as run, mock.patch.object(board.time, "sleep"):
+            try:
+                outcome = board.ntn(*args)
+            except board.BoardError as error:
+                outcome = error
+        return outcome, run.call_count
+
+    def test_a_creating_post_is_never_repeated_after_a_5xx(self):
+        outcome, calls = self.call([self.bad_gateway, {"id": "p"}], "/v1/pages", {"properties": {}})
+        self.assertEqual(calls, 1)
+        self.assertIn("may have been created", str(outcome))
+
+    def test_a_creating_post_is_repeated_after_a_429(self):
+        outcome, calls = self.call([{"object": "error", "status": 429, "message": "slow"}, {"id": "p"}], "/v1/pages", {"properties": {}})
+        self.assertEqual((outcome, calls), ({"id": "p"}, 2))
+
+    def test_reads_and_patches_are_repeated_after_a_5xx(self):
+        self.assertEqual(self.call([self.bad_gateway, {"id": "p"}], "/v1/pages/p")[1], 2)
+        self.assertEqual(self.call([self.bad_gateway, {"id": "p"}], "/v1/pages/p", {"properties": {}}, "PATCH")[1], 2)
+        self.assertEqual(self.call([self.bad_gateway, {"results": []}], "/v1/data_sources/x/query", {"page_size": 1})[1], 2)
+
+
+class ConverterTests(unittest.TestCase):
+    def setUp(self):
+        self.home = pathlib.Path(tempfile.mkdtemp())
+        # A dev checkout and an NOTION_BLOCKS override must not hide what the installed plugin gives.
+        patches = [mock.patch.object(board, "HERE", self.home / "none/a/b/c"),
+                   mock.patch.dict(board.os.environ, {"NOTION_BLOCKS": "", "HOME": str(self.home)})]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def install(self, *versions):
+        plugins = {}
+        for version in versions:
+            root = self.home / f"cache/kings-general/{version}"
+            script = root / "skills/notion-manage/scripts/notion_blocks.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(f"VERSION = '{version}'\n")
+            plugins.setdefault("kings-general@kingsai", []).append({"version": version, "installPath": str(root)})
+        (self.home / ".claude/plugins").mkdir(parents=True)
+        (self.home / ".claude/plugins/installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": plugins}))
+
+    def test_the_newest_installed_version_wins(self):
+        self.install("1.3.0", "1.10.0", "1.2.0")
+        self.assertEqual(board.converter().VERSION, "1.10.0")
+
+    def test_no_converter_prints_a_warning(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertIsNone(board.converter())
+        self.assertTrue(out.getvalue().startswith("! "))
 
 
 class FindTests(unittest.TestCase):
