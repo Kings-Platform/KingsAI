@@ -78,6 +78,11 @@ replacing it later moves nothing.
 
 Rules the router cannot guess; each one fixes a drawing that came out wrong.
 
+- **One arrow length.** The arrow between two neighbouring cards on a row (a step into the next step)
+  is the reference length, and every arrow between cards keeps it: it grows only where a card, a code tag
+  or an arrow's label would otherwise overlap something. Long gaps around a diamond mean a wide item
+  sits in its column on another row; the engine packs each row by its own items, so check the image and
+  move the item rather than accept the gap.
 - **Columns are as wide as their widest item.** A screen or dialog in a column that also holds a diamond
   or a card makes the whole column screen-wide, and the canvas grows (a flow came out 3.8:1). Put error
   screens and side outcomes in columns that already hold a screen (above or below one), and keep
