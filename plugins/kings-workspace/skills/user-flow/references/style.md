@@ -98,6 +98,11 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
   and the label of the arrow that reaches it names it (`Save or copy`). Give the hub a `hidden` edge to
   each result screen so scenarios can start from the hub, and list the action diamond in the paths
   that go through it.
+- **Start circle: one short word.** The circle doesn't grow with its text, so a long title spills over its
+  edge. Use `Início` / `Start`; the flow's title already says which screen or feature it is.
+- **Short branch beside tall screens.** Cards that split off a diamond (a "No" card under the "Yes" card)
+  inherit the height of a row that holds screens and end up far away. Put them in a frameless `compact`
+  group anchored on the first card, so the branch sits right under it.
 - **Two starts.** Two circles, one per starting state, each in front of its own screen, the screens in two
   rows with one empty row between them. The diamond that joins them sits in that middle row (it ends up
   exactly centred because the rows are equal), the upper screen enters it at the top and the lower at the
