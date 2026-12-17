@@ -108,12 +108,18 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
 - **Short branch beside tall screens.** Cards that split off a diamond (a "No" card under the "Yes" card)
   inherit the height of a row that holds screens and end up far away. Put them in a frameless `compact`
   group anchored on the first card, so the branch sits right under it.
-- **Retry with the data kept.** A failure that leaves the filled form untouched (a dialog whose button
-  only closes it) returns to a merge placed right before the arrow of the action that sends again, not
-  to the screen's entry: going back before the screen reads as an empty form. Put the merge between the
-  screen (or a "form filled" step card) and the request, with the button name on its exit arrow; the
-  retry enters it from below. A dismiss-only dialog sits centred under the decision that produces it, the
-  red arrow straight down into its top, and its return leaves from its left side.
+- **Returns with the data kept.** A failure that leaves the filled form untouched (data errors shown on
+  the form, a dialog whose button only closes it) returns to a "Formulário preenchido" / "Form filled" step
+  card between the form screen and the request, never to the form's entry: going back before the screen
+  reads as an empty form. The send action is a plain grey arrow labelled with the button (`OK`) from that
+  card. The return from above leaves the error screen on its left and enters the card's top; the one from
+  below leaves on the left and enters its bottom. These returns may make three arrows arrive at that card:
+  accept the `check` warning there instead of adding merges.
+- **Outcome screens hug their decision.** The screens of a decision's failures sit centred right above
+  and right below it, each at one short arrow's distance (about the reference length), with the red arrow
+  straight into the centre of their bottom or top edge. When they would touch the next screen on the row,
+  that screen moves right (a longer "Sim" arrow), never the outcome screens away. Until the engine packs
+  rows by themselves, set `row_gaps` (negative is fine) and `col_gaps` for that, and look at the image.
 - **Two starts.** Two circles, one per starting state, each in front of its own screen, the screens in two
   rows with one empty row between them. The diamond that joins them sits in that middle row (it ends up
   exactly centred because the rows are equal), the upper screen enters it at the top and the lower at the
