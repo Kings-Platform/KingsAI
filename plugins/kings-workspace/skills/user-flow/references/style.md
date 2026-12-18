@@ -78,6 +78,11 @@ replacing it later moves nothing.
 
 Rules the router cannot guess; each one fixes a drawing that came out wrong.
 
+- **One arrow length.** The arrow between two neighbouring cards on a row (a step into the next step)
+  is the reference length, and every arrow between cards keeps it: it grows only where a card, a code tag
+  or an arrow's label would otherwise overlap something. Long gaps around a diamond mean a wide item
+  sits in its column on another row; the engine packs each row by its own items, so check the image and
+  move the item rather than accept the gap.
 - **Columns are as wide as their widest item.** A screen or dialog in a column that also holds a diamond
   or a card makes the whole column screen-wide, and the canvas grows (a flow came out 3.8:1). Put error
   screens and side outcomes in columns that already hold a screen (above or below one), and keep
@@ -98,6 +103,23 @@ Rules the router cannot guess; each one fixes a drawing that came out wrong.
   and the label of the arrow that reaches it names it (`Save or copy`). Give the hub a `hidden` edge to
   each result screen so scenarios can start from the hub, and list the action diamond in the paths
   that go through it.
+- **Start circle: one short word.** The circle doesn't grow with its text, so a long title spills over its
+  edge. Use `Início` / `Start`; the flow's title already says which screen or feature it is.
+- **Short branch beside tall screens.** Cards that split off a diamond (a "No" card under the "Yes" card)
+  inherit the height of a row that holds screens and end up far away. Put them in a frameless `compact`
+  group anchored on the first card, so the branch sits right under it.
+- **Returns with the data kept.** A failure that leaves the filled form untouched (data errors shown on
+  the form, a dialog whose button only closes it) returns to a "Formulário preenchido" / "Form filled" step
+  card between the form screen and the request, never to the form's entry: going back before the screen
+  reads as an empty form. The send action is a plain grey arrow labelled with the button (`OK`) from that
+  card. The return from above leaves the error screen on its left and enters the card's top; the one from
+  below leaves on the left and enters its bottom. These returns may make three arrows arrive at that card:
+  accept the `check` warning there instead of adding merges.
+- **Outcome screens hug their decision.** The screens of a decision's failures sit centred right above
+  and right below it, each at one short arrow's distance (about the reference length), with the red arrow
+  straight into the centre of their bottom or top edge. When they would touch the next screen on the row,
+  that screen moves right (a longer "Sim" arrow), never the outcome screens away. Until the engine packs
+  rows by themselves, set `row_gaps` (negative is fine) and `col_gaps` for that, and look at the image.
 - **Two starts.** Two circles, one per starting state, each in front of its own screen, the screens in two
   rows with one empty row between them. The diamond that joins them sits in that middle row (it ends up
   exactly centred because the rows are equal), the upper screen enters it at the top and the lower at the
