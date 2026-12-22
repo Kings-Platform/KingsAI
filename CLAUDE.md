@@ -17,7 +17,7 @@
 - O tipo vem do **título do PR**: `[KTK-1][MINOR] Título` (card opcional), `MAJOR|MINOR|PATCH|NONE`, ou label `no-version`. O merge é **squash** (o assunto do commit é o título).
 - O `release.yml` (KingsActions `plugin-release`) versiona só os plugins que o push mudou: um **único** commit de bot na `main` com os `plugin.json` e o `RELEASES.md`, e uma release por plugin nesse commit.
 - Cada plugin tem uma label com a sigla (`.github/labeler.yml`), colocada sozinha no PR. O `kings-career` vem de outro repo e não é versionado aqui.
-- **CI no PR:** um workflow só, o `pr.yml`: `Verify` (título, validação, lint, auditoria) → `Eval` de cada plugin → `Result`, o único check obrigatório. Padrão em [KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md).
+- **CI no PR:** um workflow só, o `pr.yml`: `Verify` (título, validação, lint, auditoria) → `Eval` de cada plugin → `Result`, o único check obrigatório. Depois do `Result`, o `Self-update` mergeia sozinho um PR do Kings Agent que só mexe em `.github/` e não pede release. Padrão em [KingsActions](https://github.com/Kings-Platform/KingsActions/blob/main/.github/workflows/README.md).
 - **Eval:** roda no `pr.yml` quando o PR mexe em plugin e não está em draft, depois que o `Verify` passa. Pra repetir, "Re-run" do job; avulso, o `eval.yml` manual. Gasta a cota da assinatura Claude do Gui; a anotação *Eval usage* mostra tokens e o equivalente em US$.
 
 ## Git
