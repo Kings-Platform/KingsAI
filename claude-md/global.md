@@ -14,7 +14,8 @@ the pages behind it. A name can have two values — this machine's override and 
 When a skill follows a guide by name, the sources apply **topic by topic, in this order**:
 
 1. **The override**, when this machine sets one — it's **the standard** and wins on what it covers
-2. **Conventions the project's `CLAUDE.md` points to** — only where the standard is silent
+2. **Conventions the project's `AGENTS.md` or `CLAUDE.md` points to** — only where the standard is
+   silent
 3. **The default** — only where both are silent. Without an override, the default is the standard
 
 A source that contradicts a higher one is not applied — follow the higher one and mention the
@@ -27,9 +28,10 @@ guess another location.
 
 ## Before acting
 
-- **Start from the docs.** Read the project's `CLAUDE.md` and its docs index before answering
-  anything technical or editing files. Re-investigating what's already mapped is the most
-  wasteful thing there is — when a finding goes deeper than an existing doc, expand that doc
+- **Start from the docs.** Read the project's `AGENTS.md` or `CLAUDE.md` and its docs index
+  before answering anything technical or editing files. Re-investigating what's already mapped is
+  the most wasteful thing there is — when a finding goes deeper than an existing doc, expand that
+  doc
 - **Docs from third parties are leads, not facts.** Tickets, other teams' pages, comments in
   code: read, then confirm in the code, and only then state or plan
 - **Session logs are history, not current state.** They tell how something got here, never
@@ -86,7 +88,7 @@ guess another location.
 ## Git and anything others can see
 
 - **Commits are the user's by default:** draft the message, the user runs it. A project's
-  `CLAUDE.md` can hand commits to the AI — then the user reviews before pushing
+  `AGENTS.md` or `CLAUDE.md` can hand commits to the AI — then the user reviews before pushing
 - **Nothing that reaches other people happens without explicit approval**: push, PR (open,
   edit, publish), comment on a PR or issue, message in any channel. **Analyzing is not doing** —
   when asked to analyze, review or list what's missing, the answer is a report and a proposal.

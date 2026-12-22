@@ -19,9 +19,9 @@ Nothing tool-specific is written here.
 
 ## 1. Resolve the board
 
-`KINGS_BOARD`, by the "Named paths" order of the global instructions: the project's `CLAUDE.md` /
-`CLAUDE.local.md` override wins, then this machine's override, then the default. Nothing resolves
-→ **stop and ask**; never guess another board or tool.
+`KINGS_BOARD`, by the "Named paths" order of the global instructions: the project's `AGENTS.md` or
+`CLAUDE.md` / `CLAUDE.local.md` override wins, then this machine's override, then the default.
+Nothing resolves → **stop and ask**; never guess another board or tool.
 
 Read the profile's index and the pages the operation touches. The profile wins on every
 tool-specific detail. Next to its README it keeps a machine-readable `board.json` (schema in

@@ -110,9 +110,9 @@ Skills cite a **name** instead of a path. Each value points to an **index** (`RE
 | `~/.kings-ai/paths.md` | **Overrides** — only the names that differ on this machine; each becomes the standard for its name |
 
 **Order, topic by topic:** the override is the standard and wins on what it covers; conventions
-the project's `CLAUDE.md` points to fill its gaps; the default fills what's left — and is the
-standard when there's no override. `global.md` holds only this rule and imports both files (the
-defaults through the link `~/.kings-ai/paths.default.md`, created by the install).
+the project's `AGENTS.md` or `CLAUDE.md` points to fill its gaps; the default fills what's left —
+and is the standard when there's no override. `global.md` holds only this rule and imports both
+files (the defaults through the link `~/.kings-ai/paths.default.md`, created by the install).
 
 A work machine pointing the Swift skills to the company's own guide:
 

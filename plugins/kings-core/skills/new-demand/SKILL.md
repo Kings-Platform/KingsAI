@@ -5,8 +5,9 @@ description: Opens a new demand (task, feature, epic stage) the same way every t
 
 # New demand
 
-This skill holds **no rules** — they live in the global instructions, the project's `CLAUDE.md`
-and its docs standard. Here is only the **order** in which they apply when a demand is born.
+This skill holds **no rules** — they live in the global instructions, the project's `AGENTS.md`
+or `CLAUDE.md` and its docs standard. Here is only the **order** in which they apply when a
+demand is born.
 
 > Every demand starts the same way, and its doc — with the **Timeline** — is born on day one, not
 > at the end. That doc is what a future session reads to resume, and what `docs-sync` later checks
@@ -14,8 +15,8 @@ and its docs standard. Here is only the **order** in which they apply when a dem
 
 ## Where things live
 
-The project's `CLAUDE.md` says where the index of work and the demand docs are. When it doesn't,
-the default standard is:
+The project's `AGENTS.md` or `CLAUDE.md` says where the index of work and the demand docs are.
+When it doesn't, the default standard is:
 
 | Content | Home |
 |---|---|
