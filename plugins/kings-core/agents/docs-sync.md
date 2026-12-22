@@ -49,9 +49,10 @@ record only what the summary supports, mark it "to confirm in code" and report i
 
 **1. Load the project's standard before editing anything.**
 Find the project root (closest `.git`) and its docs folder: prefer `.ai/`, but respect `docs/`
-when the project already uses it — never force a rename. Read the project's `CLAUDE.md` and the
-docs index (`README.md` of the docs folder): they're the local authority on structure and format
-and win over anything generic here. If `CLAUDE.md` points to a documentation standard, read it too.
+when the project already uses it — never force a rename. Read the project's `AGENTS.md` or
+`CLAUDE.md` and the docs index (`README.md` of the docs folder): they're the local authority on
+structure and format and win over anything generic here. If that instructions file points to a
+documentation standard, read it too.
 When the project doesn't define its structure, read the named path `DOCUMENTATION_STANDARD` (see
 "Named paths" in the global instructions), if it resolves on this machine.
 

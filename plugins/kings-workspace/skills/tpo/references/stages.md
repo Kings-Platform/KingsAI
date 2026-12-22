@@ -24,7 +24,7 @@ and a card checklist, but never redefines these stages.
 - A skipped stage is marked "skipped" in the flow, never forced into a card
 - Stage 2 and the chain 3 → 4 → 5 → 6 → 7 are the default order; parallel only where the table says so
 - Who solves each stage and what a card must contain is **project-specific**: it lives in the
-  project's own docs (found through the project's `CLAUDE.md`), not here
+  project's own docs (found through the project's `AGENTS.md` or `CLAUDE.md`), not here
 
 ## Flow
 

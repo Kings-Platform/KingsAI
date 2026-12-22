@@ -22,7 +22,7 @@ so; never call the daemon's HTTP API by hand.
 
 | Input | From |
 |---|---|
-| **Project** | The OpenDesign project of the work at hand: what the user named, or the one the project's `CLAUDE.md` names. None → the repository's name. `kings open-design projects` lists them |
+| **Project** | The OpenDesign project of the work at hand: what the user named, or the one the project's `AGENTS.md` or `CLAUDE.md` names. None → the repository's name. `kings open-design projects` lists them |
 | **References** | Paths of what the design must match: prototype HTML, screenshots, tokens, the current state rendered as images. Copy them into the project only when the run needs to open them |
 | **Output** | What comes back and in which format (HTML frames, SVG files, PNG), and where it is copied afterwards |
 

@@ -15,8 +15,8 @@ and what to do with the report.
 ## 1. Find the diff's base
 
 1. The user gave it? Use it
-2. No? The project's `CLAUDE.md` or its index of work (branch → base) may have it, or state the
-   branching model (trunk-based from `main`)
+2. No? The project's `AGENTS.md` or `CLAUDE.md`, or its index of work (branch → base), may have
+   it, or state the branching model (trunk-based from `main`)
 3. Still unknown? **Stop and ask.** Never assume a base
 
 ## 2. Call the `style-review` agent
