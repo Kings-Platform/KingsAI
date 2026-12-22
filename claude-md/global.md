@@ -15,7 +15,7 @@ When a skill follows a guide by name, the sources apply **topic by topic, in thi
 
 1. **The override**, when this machine sets one — it's **the standard** and wins on what it covers
 2. **Conventions the project's `AGENTS.md` or `CLAUDE.md` points to** — only where the standard is
-   silent
+   silent. A project that has both: `CLAUDE.md` wins, Claude Code doesn't load the other
 3. **The default** — only where both are silent. Without an override, the default is the standard
 
 A source that contradicts a higher one is not applied — follow the higher one and mention the

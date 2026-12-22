@@ -16,7 +16,8 @@ Read the project's `AGENTS.md` or `CLAUDE.md` first: it says where the style gui
 conventions are — a folder in the repo, or a named path (e.g. `SWIFT_STYLE_GUIDE`). A named
 path follows the "Named paths" order of the global instructions: this machine's override is the
 standard, the project's conventions come next, the default fills what's left. When that file says
-nothing, look in the project's docs folder (`.ai/` or `docs/`) for `style-guide/` and `conventions/`.
+nothing, look in the project's docs folder (`.ai/` or `docs/`) for `style-guide/` and
+`conventions/`.
 Without any written standard, **stop and report that** — never review against your own taste.
 
 | Source | What it is | Weight |
