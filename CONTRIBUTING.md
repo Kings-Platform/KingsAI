@@ -39,13 +39,13 @@ python3 ../KingsActions/actions/plugin-lint/plugin_lint.py
 ```
 
 To try a plugin without touching your own configuration, install it in a throwaway one:
-[Validating](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#validating).
+[Validating](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#text-validating).
 
 ## What comes with a change
 
 | Change | Bring |
 |---|---|
-| New skill, agent or plugin | The files in [Adding to a plugin](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#adding-to-a-plugin) |
+| New skill, agent or plugin | The files in [Adding to a plugin](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#text-adding-to-a-plugin) |
 | Skill or agent | An eval case in `plugins/<plugin>/evals/`, and its row in the `README.md` of that folder |
 | Python script | A test in `tests/` |
 | Behavior not told by the skill or agent file | The text for the wiki guide it belongs to |

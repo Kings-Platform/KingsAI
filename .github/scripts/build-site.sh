@@ -5,9 +5,11 @@
 set -euo pipefail
 
 : "${DOCS_WIKI:?set it to the folder of the wiki}"
+wiki="$(cd "$DOCS_WIKI" && pwd)"
+career="${KINGS_CAREER:-}"
+if [ -n "$career" ]; then career="$(cd "$career" && pwd)"; fi
 cd "$(dirname "$0")/../.."
 
-career="${KINGS_CAREER:-}"
 if [ -z "$career" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
@@ -17,4 +19,4 @@ if [ -z "$career" ]; then
 fi
 
 agents-atlas build . --output build/site --repository Kings-Platform/KingsAI --site-name KingsAI \
-  --guides "$DOCS_WIKI" --plugin-path "kings-career=$career"
+  --guides "$wiki" --plugin-path "kings-career=$career"

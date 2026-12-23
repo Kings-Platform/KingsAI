@@ -1,6 +1,7 @@
 # KingsAI
 
 ![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://kings-platform.github.io/KingsAI/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 
 A [Claude Code](https://code.claude.com) marketplace of reusable skills and agents. Each plugin covers
@@ -48,11 +49,9 @@ Open a new Claude Code session and ask in your own words, such as "write the REA
 
 ## Documentation
 
-Every plugin, skill and agent is on the [documentation site](https://kings-platform.github.io/KingsAI/).
-
-- [Install and updates](https://kings-platform.github.io/KingsAI/guides/Install-and-updates.html): scopes and auto-update
-- [Global instructions](https://kings-platform.github.io/KingsAI/guides/Global-instructions.html): point the skills to your own guides
-- [Maintenance](https://kings-platform.github.io/KingsAI/guides/Maintenance.html): structure, adding a skill, validating and releases
+> [!IMPORTANT]
+> The [site](https://kings-platform.github.io/KingsAI/) has the complete documentation: every plugin, skill and
+> agent, how they work together, and the guides.
 
 ## Author
 
