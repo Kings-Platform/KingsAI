@@ -14,11 +14,13 @@
 
 ## Set up
 
-Python 3, git and [Claude Code](https://code.claude.com/docs/en/setup). The tests use only the standard library.
+Python 3, git and [Claude Code](https://code.claude.com/docs/en/setup). The tests use only the standard library; the plugin lint needs PyYAML.
 
 ```bash
 git clone https://github.com/<your-user>/KingsAI
 cd KingsAI
+python3 -m venv .venv && . .venv/bin/activate
+pip install pyyaml
 ```
 
 ## Check
