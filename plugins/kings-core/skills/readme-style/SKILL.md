@@ -1,127 +1,160 @@
 ---
 name: readme-style
-description: The owner's README standard, extracted from their repositories. Use ALWAYS when creating, rewriting or reviewing a README.md, or any human-facing .md documentation inside a repo, in any project. Covers skeleton per repo type (app, tool, library, index), badges, index, tables, code blocks, callouts and the author block.
+description: The owner's README standard — a short summary of what the project is, how to start using it and, when it helps, a demonstration. Use ALWAYS before creating, rewriting, shortening or reviewing a repository's README.md, in any project, and when the user says "write the README", "this README is too long", "update the README", "cria o README", "arruma o README", "o README está muito grande". Says what goes in, what goes to the wiki or site instead, and the look of each block; hands the writing to the readme-writer agent. Not for wiki pages or docs folders.
 ---
 
 # README standard
 
-Good documentation here is **precise and visual**: the reader scans and finds what they need.
-Tables, bullets and code carry the *what* and the *how*. Prose only explains the *why* and the
-*when* (reason, trade-off, what **not** to do), in 1–3 sentences.
+A README is the **summary of the project**. It has two goals:
 
-Live reference of the current style, public: the
-[KingsScript README](https://github.com/Kings-Platform/KingsScript#readme) (tool, English).
+1. Say what the repository is, what it does, and what is needed to start using it
+2. Optional: show the product (image or GIF)
 
-## General rules
+Anything that serves neither goal goes somewhere else. There is no line limit: the test for each
+block is "does someone who just arrived need this to understand or start?".
 
-- **Language:** Portuguese (pt-BR) for Brazilian or personal-business projects; English for
-  portfolio, libraries, public tools and international work. Badge labels always in English
-- **Structure over prose:** ~60–70% of a README is tables, lists or code. A paragraph that lists
-  things becomes a table or bullets
-- **Short sentences, neutral technical tone.** No exclamation marks, no marketing, **no emoji**
-- **Em dash (—)** to add the reason or the contrast inside a sentence: "Scripts never live inline
-  in the YAML — always in a separate file."
-- **Bold** only for the key constraint of a section (one per block, two at most)
-- Headings in *sentence case* (`How to run`, `Quick usage`), never Title Case
-- Wrap paragraphs and long bullets at ~100 columns
-- Portuguese bullets without a final period; English library bullets with one
-- Sections chosen by the repo's purpose, named after tasks ("How to run", "Build", "Usage") — no
-  fixed template with empty sections
-- Never mention a company, client or private context in a repo that may become public
+## Who does what
 
-## Skeleton
+| Step | Who |
+|---|---|
+| Read the repository, write or rewrite the README, list what left it | `readme-writer` agent, one repository per call |
+| Review only, nothing edited | The same agent, in review mode |
+| Move what left to the wiki, site or docs, and fix the links to it from other repositories | This session, **before** the new README is merged |
+| Show the result and get the user's ok | This session |
 
-```
-# Name — Subpart               ← single H1; em dash for a subpart
-badges (one per line)
-</br>                          ← optional spacing before the index
-intro: 1–2 sentences
-index                          ← only with 4+ sections
-## sections...
-</br> + --- + ## Author        ← apps and personal repos; tools and libraries don't have it
-```
+A one-line fix doesn't need the agent. Give the agent the repository path, a local clone
+of its wiki when there is one, the language, the author
+values, the demonstration files, where else to look for links to this README and any instruction from
+the user. Author values: the block of the current README, then the user's personal context; missing →
+ask once.
 
-### Badges (shields.io, default flat style)
+## The blocks, in order
 
-Fixed colors:
-
-| Badge | Color | Example |
+| # | Block | Rule |
 |---|---|---|
-| version | `orange`, linked to the release tag | `[![Version](https://img.shields.io/badge/version-5.2.0-orange)](.../releases/tag/5.2.0)` |
-| language / language version | `blue` + `?logo=` | `![Language](https://img.shields.io/badge/language-Python-blue?logo=python)` |
-| platform | `lightgrey` | `![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?logo=ios)` |
-| framework | `red` | `![Framework](https://img.shields.io/badge/framework-UIKit-red)` |
-| license | `brightgreen`, linked to `LICENSE` | `[![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)` |
-| OS / tool | brand color + `?logo=X&logoColor=white` | `![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)` |
+| 1 | Name and badges | Up to 5 badges, only what helps to decide: version, platform, language, documentation, license |
+| 2 | What it is | One or two sentences: what it does and for whom. No history or motivation. When the name misleads (a backend with no server), say so in a callout |
+| 3 | Demonstration (optional) | Right after the sentence |
+| 4 | Index | Inside a toggle, Author included; skip it with two sections or fewer, not counting Author |
+| 5 | Requirements | Always a table, never bullets. What only some cases need is marked optional |
+| 6 | Install, run or use | One path and the smallest example that works |
+| 7 | What is here (optional) | Only for a repository with many items or capabilities. With a site: a short paragraph on the kinds of item. Without one: a table, each row a link |
+| 8 | Documentation (optional) | With a site: one callout to it, nothing else. Without one: links to the wiki or docs |
+| 9 | Author | Photo table, always last |
 
-Internal library/module: **no badges**. No release yet: no version badge.
+The smallest example (block 6), by kind of repository:
 
-### Intro
-
-- App/tool: one factual sentence, sometimes ending in a colon that leads into a list
-- Library: one sentence on what it is + 2 bullets starting with "Improve…"/"Reduce…"
-
-### Index
-
-- Portuguese (app/tool): a list of links, **no numbers and no heading**, right after badges/intro
-- English (library/tool): `#### Index` + bullets, nesting subsections
-- Short README (~3 sections or fewer): no index
-
-## Content blocks
-
-**Tables are the default for any listing.** Separator `|---|---|`. First column with a path or
-type in backticks, linked when the file exists:
-
-| Content | Columns |
+| Kind | Example |
 |---|---|
-| Requirements | `\| Tool \| Version \|` (badge in the first cell) or `\| **File** \| **Description** \|` |
-| Folder structure | `\| Folder \| What it is \|` — purpose after an em dash |
-| Commands / API | `\| Command \| What it does \|`, `\| Handler \| Purpose \|` |
-| Convention | `\| Language \| When to use \|` |
+| App | Where to get it, then how to run the code |
+| Library | Install and one call |
+| Command line | Install and one command |
+| Actions and workflows | One `uses:` block |
+| Collection of items | How to use or try one of them |
 
-- **Long catalog with link + description** (workflows, actions): HTML `<table>`, `<code>` in cells,
-  descriptions starting with a third-person verb ("Validates…", "Builds…") and ending in a period
-- **Code:** always with a language on the fence (`bash`, `yaml`, `swift`, `mermaid`). In `bash`,
-  one `#` comment above each step, or comments aligned at the end of the line:
+Some kinds change the order or the blocks:
 
-  ```bash
-  # Run the setup (creates the venv and installs the dependencies)
-  ./scripts/build.sh
-
-  act -l              # lists the available jobs
-  act -j <job>        # runs one job
-  ```
-
-- Steps per OS: bold label (`**macOS:**`) + one code block + an optional `>` tip
-- Process (release, deploy): bullets with a verb in the infinitive, the result after a colon
-- **Callout:** only `> [!NOTE]` (exact syntax; `> ![NOTE]` is a bug). A one-off tip after a code
-  block: plain `>`
-- **Architecture:** `mermaid` (`classDiagram` for libraries). Simple flow: ASCII diagram
-  (`│ ▼ ←`) in a fence without language
-- **Image/GIF:** `<p align="center"><img width=32% src="..."/></p>`; several side by side at 24%
-- No `<details>`
-- Link to another repo by its name in backticks: `` [`Other-Repo`](https://github.com/...) ``
-- One-time setup at the end, under `### Setup`
-
-## Skeleton per repo type
-
-| Type | Sections |
+| Kind | Difference |
 |---|---|
-| App (PT) | Plataforma e Requisitos → Como rodar → Gerar executável/Release → Autor |
-| App (EN) | Platform & Requirements → Architecture → Modules → Demo → How to run → Author |
-| Tool (PT/EN) | Requirements → Structure → Conventions → Usage → Versioning → Validation → catalog |
-| Library (EN) | Architectures (mermaid) → Quick usage → `<Type>s available` (table) → Features (`### Name` + `#### How to use`) → Maintenance |
-| Index/portfolio (EN) | intro → `> [!NOTE]` → About → one table per category → Author |
+| Template | Numbered steps, from creating the repository to checking it |
+| Docs repository | Without a site, the list of pages is the product |
+| Collection of items | The item table may come before Requirements |
+| Assets or files for several languages | An "Overview" before Install: what is generic and what is generated for each one. May keep a short "Add a file" task when adding files is the normal use |
+| Tool that acts on the user's accounts | A short "Risks" block, before Documentation |
+| Organization page (`profile/README.md` of `.github`) | One sentence, the project table and links; no badges, index or requirements |
+| Private | Also says who has access, when that is needed to start |
 
-## Author
+The names of the sections follow the task ("Install", "Run the code", "Quick usage"). A block with
+nothing to say is left out, never empty and never "coming soon".
 
-Always the same, 100px avatar. `Autor` (PT) / `Author` (EN); `Autores`/`Time` for a team, one
-`<td>` per person. Preceded by `</br>` + `---`. The `<…>` values are the owner's, from the user's
-personal context (name, GitHub login, avatar URL) — never invented; missing → ask once.
+**A site is the single source.** When the repository publishes one (catalog, API reference, design
+system, help), the README doesn't list its pages, components or options, and doesn't link the wiki
+as documentation beside it. A requirement may still link its own setup page:
+
+```markdown
+> [!IMPORTANT]
+> The [catalog](https://<owner>.github.io/<repo>/) has the complete documentation.
+```
+
+## What stays out
+
+| Content | Where it goes |
+|---|---|
+| Every input, option or command; the full catalog | Site, wiki, `action.yml`, `--help` |
+| Architecture, folder tree, internal standards | Wiki or docs |
+| CI, release and versioning process | Wiki or docs |
+| Troubleshooting, limits, exceptions, FAQ | Wiki or docs |
+| Migration and news | Release notes or wiki; a link under Documentation is fine |
+| How to contribute, not even a link | `CONTRIBUTING.md`: GitHub shows it beside the README. Missing → report it |
+
+**Nothing is lost.** The agent returns the full text of what has no destination, or is only partly
+there; this session moves it, or puts it back, before the merge. When there is no obvious place,
+the user decides. A repository without a wiki uses its docs folder, when that folder is in git.
+
+## Writing
+
+- Portuguese for Brazilian or personal-business projects, even when the code is in English; English
+  for libraries, public tools and portfolio. Badge labels always in English
+- Short, direct sentences, one idea each. No marketing, no emoji, no exclamation marks
+- Say the fact, not the reasoning behind it: the *why* belongs to the wiki
+- A table cell holds a few words. A cell that needs a full explanation is content for the wiki
+- Headings in sentence case; paragraphs wrapped at about 120 columns
+- Never mention a company, client or private context in a repository that may become public
+
+## Look
+
+**Badges** (shields.io, flat style): version `orange` linked to the release, license `brightgreen`
+linked to `LICENSE`, language `blue`, platform or tool in its brand color, the last two with `logo=`.
+No release yet: no version badge.
+
+```markdown
+[![Version](https://img.shields.io/badge/version-1.2.0-orange)](https://github.com/<owner>/<repo>/releases/tag/1.2.0)
+![Python](https://img.shields.io/badge/python-3.13+-blue?logo=python)
+![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://<owner>.github.io/<repo>/)
+[![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
+```
+
+- **Documentation:** only with a site. The left side is the platform that hosts it, always clickable
+- **Version:** a dynamic badge (`github/v/release`, `pypi/v`) when the release is automatic; the
+  fixed one when the release updates it. A repository used by major tag shows the tag
+  (`release-v2`); one where each item has its own version shows none
+
+**Published as a package** (PyPI, npm): the README is also the package's page, so links and images are
+absolute. A callout shows there as a plain quote.
+
+**Index:** the summary is "Índice" in Portuguese, "Index" in English. Keep the blank lines, or the
+list doesn't render.
 
 ```html
-## Author
+<details>
+<summary>Index</summary>
 
+- [Requirements](#requirements)
+- [Quick usage](#quick-usage)
+
+</details>
+```
+
+**Demonstration:**
+
+- An app, a visual component or a terminal tool almost always deserves one; a library, a set of
+  actions or a docs repository doesn't
+- Image by default. GIF when using the product is what explains it: the two or three main tasks in
+  about 20 seconds, visible pointer, a pause on each result, a loop with no jump, a few MB
+- Made-up data only, never a real customer's
+- Desktop at 97% width; phone screens side by side in one line, at 24–32% each
+
+```html
+<p align="center"><img width="97%" src="docs/demo.gif" alt="What the image shows"/></p>
+```
+
+**Code:** always with a language on the fence. One `#` comment per step or per system.
+
+**Author:** heading `## Autor` / `## Author`, one cell per person. In Portuguese the image says
+`alt="Foto do <Name> no GitHub"`.
+
+```html
 <table>
     <tr>
         <td align="center">
@@ -136,14 +169,17 @@ personal context (name, GitHub login, avatar URL) — never invented; missing �
 </table>
 ```
 
-Portuguese: `alt="Foto do <Name> no GitHub"`, heading `## Autor`.
+## Before delivering
 
-## Checklist before delivering
+Whoever writes the README:
 
-- [ ] A paragraph that lists things? → table or bullets
-- [ ] A paragraph longer than 3 sentences? → cut or structure it
-- [ ] Index present with 4+ sections
-- [ ] Every code block has a language, and `bash` commands are commented
-- [ ] `> [!NOTE]` with the right syntax
-- [ ] No emoji, no exclamation marks, headings in sentence case
-- [ ] Author block at the end (apps/personal repos), with `</table>` closed
+- [ ] The first screen says what the project is
+- [ ] The commands and examples were checked against the repository
+- [ ] Every link opens and every index anchor matches its heading
+- [ ] Each block passes the "someone who just arrived" test
+- [ ] Tests and scripts that read the README still pass (`grep -rn README` in tests and workflows)
+
+This session, before the merge:
+
+- [ ] What left the README exists somewhere else, and nothing still links to a heading that is gone
+- [ ] A wiki page the README links to is published with it, not after
