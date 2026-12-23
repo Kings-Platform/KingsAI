@@ -22,8 +22,8 @@ No README yet → skip steps 2 to 4.
 2. **List the current README's sections** and mark each one: stays, gets shorter, or leaves
 3. **For each one that leaves, look for its destination**: wiki, site, docs folder, `action.yml`,
    `--help`. Compare the content, not only the title
-4. **Look for links to the headings that leave** in the repository, in its wiki when you have it, and
-   in the other places you received
+4. **Look for links to the headings that leave**, in the repository, in its wiki when you have it, and
+   in the other places you received. Look also for tests or scripts that read the README
 5. **Write the README** with the blocks in the standard's order. Reuse sentences that are already
    good. Ask yourself of each block whether someone who just arrived needs it
 6. **Check it:** the example is valid, links answer, anchors match, images exist. A command you can't
@@ -47,6 +47,6 @@ build, commit, push or publish.
 2. Table `Content that left | Where it exists | State` (complete, partial, without a destination)
 3. **Without a destination, or only partly there:** the full original text of each piece
 4. Links to fix in other files or pages, and the headings that left, for the places you couldn't search
-5. What you couldn't confirm or run
+5. A missing `CONTRIBUTING.md`, and what you couldn't confirm or run
 
 In review mode, items 1 to 3 give way to the findings: `Line | Rule | Suggested text`.

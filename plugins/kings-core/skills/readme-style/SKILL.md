@@ -31,14 +31,14 @@ ask once.
 
 | # | Block | Rule |
 |---|---|---|
-| 1 | Name and badges | Up to 4 badges, only what helps to decide: version, platform, language, license |
-| 2 | What it is | One or two sentences: what it does and for whom. No history or motivation |
+| 1 | Name and badges | Up to 5 badges, only what helps to decide: version, platform, language, documentation, license |
+| 2 | What it is | One or two sentences: what it does and for whom. No history or motivation. When the name misleads (a backend with no server), say so in a callout |
 | 3 | Demonstration (optional) | Right after the sentence |
-| 4 | Index | Inside a toggle; skip it with three sections or fewer, not counting Author |
-| 5 | Requirements | The minimum, in one line or a short table. What only some cases need is marked optional |
+| 4 | Index | Inside a toggle; skip it with two sections or fewer, not counting Author |
+| 5 | Requirements | Always a table, never bullets. What only some cases need is marked optional |
 | 6 | Install, run or use | One path and the smallest example that works |
-| 7 | What is here (optional) | Only for a repository with many items: a short table, each row a link |
-| 8 | Documentation (optional) | Links to the wiki, site or docs that exist and aren't linked above |
+| 7 | What is here (optional) | Only for a repository with many items. With a site: a short paragraph on the kinds of item. Without one: a table, each row a link |
+| 8 | Documentation (optional) | With a site: one callout to it, nothing else. Without one: links to the wiki or docs |
 | 9 | Author | Photo table, always last |
 
 The smallest example (block 6), by kind of repository:
@@ -51,10 +51,29 @@ The smallest example (block 6), by kind of repository:
 | Actions and workflows | One `uses:` block |
 | Collection of items | How to use or try one of them |
 
-A private repository also says who has access, when that is needed to start.
+Some kinds change the order or the blocks:
+
+| Kind | Difference |
+|---|---|
+| Template | Numbered steps, from creating the repository to checking it |
+| Docs repository | The list of pages is the product |
+| Collection of items | The item table may come before Requirements |
+| Assets or files for several languages | An "Overview" before Install: what is generic and what is generated for each one |
+| Tool that acts on the user's accounts | A short "Risks" block |
+| Organization page (`profile/README.md` of `.github`) | One sentence, the project table and links; no badges, index or requirements |
+| Private | Also says who has access, when that is needed to start |
 
 The names of the sections follow the task ("Install", "Run the code", "Quick usage"). A block with
 nothing to say is left out, never empty and never "coming soon".
+
+**A site is the single source.** When the repository publishes one (catalog, API reference, design
+system, help), the README doesn't list its pages, components or options, and doesn't link the wiki
+beside it:
+
+```markdown
+> [!IMPORTANT]
+> The [catalog](https://<owner>.github.io/<repo>/) has the complete documentation.
+```
 
 ## What stays out
 
@@ -65,15 +84,16 @@ nothing to say is left out, never empty and never "coming soon".
 | CI, release and versioning process | Wiki or docs |
 | Troubleshooting, limits, exceptions, FAQ | Wiki or docs |
 | Migration and news | Release notes |
+| How to contribute, not even a link | `CONTRIBUTING.md`: GitHub shows it beside the README. Missing → report it |
 
 **Nothing is lost.** The agent returns the full text of what has no destination, or is only partly
-there; this session moves it, or puts it back, before the merge. When there is no obvious place, the user decides. A repository
-without a wiki uses its docs folder, when that folder is in git.
+there; this session moves it, or puts it back, before the merge. When there is no obvious place,
+the user decides. A repository without a wiki uses its docs folder, when that folder is in git.
 
 ## Writing
 
-- Portuguese for Brazilian or personal-business projects; English for libraries, public tools and
-  portfolio. Badge labels always in English
+- Portuguese for Brazilian or personal-business projects, even when the code is in English; English
+  for libraries, public tools and portfolio. Badge labels always in English
 - Short, direct sentences, one idea each. No marketing, no emoji, no exclamation marks
 - Say the fact, not the reasoning behind it: the *why* belongs to the wiki
 - A table cell holds a few words. A cell that needs a full explanation is content for the wiki
@@ -90,8 +110,17 @@ No release yet: no version badge.
 [![Version](https://img.shields.io/badge/version-1.2.0-orange)](https://github.com/<owner>/<repo>/releases/tag/1.2.0)
 ![Python](https://img.shields.io/badge/python-3.13+-blue?logo=python)
 ![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://<owner>.github.io/<repo>/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 ```
+
+- **Documentation:** only with a site. The left side is the platform that hosts it, always clickable
+- **Version:** a dynamic badge (`github/v/release`, `pypi/v`) when the release is automatic; the
+  fixed one when the release updates it. A repository used by major tag shows the tag
+  (`release-v2`); one where each item has its own version shows none
+
+**Published as a package** (PyPI, npm): the README is also the package's page, so links and images are
+absolute. A callout shows there as a plain quote.
 
 **Index:** the summary is "Índice" in Portuguese, "Index" in English. Keep the blank lines, or the
 list doesn't render.
@@ -110,8 +139,8 @@ list doesn't render.
 
 - An app, a visual component or a terminal tool almost always deserves one; a library, a set of
   actions or a docs repository doesn't
-- Image by default. GIF when using the product is what explains it: main tasks only, about 20
-  seconds, a few MB
+- Image by default. GIF when using the product is what explains it: the two or three main tasks in
+  about 20 seconds, visible pointer, a pause on each result, a loop with no jump, a few MB
 - Made-up data only, never a real customer's
 - Desktop at 97% width; phone screens side by side in one line, at 24–32% each
 
@@ -146,3 +175,5 @@ list doesn't render.
 - [ ] Every link opens and every index anchor matches its heading
 - [ ] Each block passes the "someone who just arrived" test
 - [ ] What left the README exists somewhere else, and nothing still links to a heading that is gone
+- [ ] Tests and scripts that read the README still pass (`grep -rn README` in tests and workflows)
+- [ ] A wiki page the README links to is published with it, not after

@@ -26,7 +26,8 @@ Pass the base. It loads the standard, reports findings by severity and **edits n
 ## 3. Deliver the report and wait
 
 Show the report as it comes — findings, questions, what was left out on purpose. **Apply nothing
-yet**: the user reviews it first.
+yet**: the user reviews it first. "Fix everything it finds" said before the report doesn't waive this:
+the user hasn't seen the findings, so show them and wait.
 
 ## 4. Apply only what the user approves
 
