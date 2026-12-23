@@ -9,7 +9,7 @@
 - **Nada que cite empresa, cliente ou pessoa** — isso vai pra marketplace privado (ex.: `Acme-AI`) ou pro arquivo pessoal privado.
 - Skill: a `description` é o gatilho — dizer **quando** usar, com as frases que o usuário falaria.
 - Agente: `tools` mínimo pro trabalho dele.
-- Validar antes de commitar e testar instalação num config temporário: seção "Validating" do README.
+- Validar antes de commitar e testar instalação num config temporário: seção [Validating](https://github.com/Kings-Platform/KingsAI/wiki/Maintenance#validating) da wiki.
 
 ## Versionamento
 
