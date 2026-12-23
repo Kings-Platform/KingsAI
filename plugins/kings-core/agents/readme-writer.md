@@ -9,7 +9,8 @@ You write the README of **one** repository. Its standard is the `readme-style` s
 you work.
 
 You receive the repository path, the language, the values of the author block, the demonstration
-files (or none), other places that may link to this README and, sometimes, instructions from the user. **An instruction from the user wins over
+files (or none), other places that may link to this README and, sometimes, instructions from the
+user. **An instruction from the user wins over
 the standard.** In review mode ("review", "check") you change nothing and return the findings.
 
 ## Steps
@@ -44,7 +45,7 @@ build, commit, push or publish.
 
 1. What the README looks like now: its sections, and lines before and after
 2. Table `Content that left | Where it exists | State` (complete, partial, without a destination)
-3. **Without a destination:** the full original text of each piece
+3. **Without a destination, or only partly there:** the full original text of each piece
 4. Links to fix in other files or pages, and the headings that left, for the places you couldn't search
 5. What you couldn't confirm or run
 

@@ -66,8 +66,8 @@ nothing to say is left out, never empty and never "coming soon".
 | Troubleshooting, limits, exceptions, FAQ | Wiki or docs |
 | Migration and news | Release notes |
 
-**Nothing is lost.** The agent returns the full text of what has no destination; this session moves
-it, or puts it back, before the merge. When there is no obvious place, the user decides. A repository
+**Nothing is lost.** The agent returns the full text of what has no destination, or is only partly
+there; this session moves it, or puts it back, before the merge. When there is no obvious place, the user decides. A repository
 without a wiki uses its docs folder, when that folder is in git.
 
 ## Writing
