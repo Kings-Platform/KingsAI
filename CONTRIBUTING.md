@@ -39,22 +39,24 @@ python3 ../KingsActions/actions/plugin-lint/plugin_lint.py
 ```
 
 To try a plugin without touching your own configuration, install it in a throwaway one:
-[Validating](https://github.com/Kings-Platform/KingsAI/wiki/Maintenance#validating).
+[Validating](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#validating).
 
 ## What comes with a change
 
 | Change | Bring |
 |---|---|
-| New skill, agent or plugin | The files in [Adding to a plugin](https://github.com/Kings-Platform/KingsAI/wiki/Maintenance#adding-to-a-plugin) |
+| New skill, agent or plugin | The files in [Adding to a plugin](https://kings-platform.github.io/KingsAI/guides/Maintenance.html#adding-to-a-plugin) |
 | Skill or agent | An eval case in `plugins/<plugin>/evals/`, and its row in the `README.md` of that folder |
 | Python script | A test in `tests/` |
-| Behavior | The text for the plugin's wiki page |
+| Behavior not told by the skill or agent file | The text for the wiki guide it belongs to |
 
 Everything is in English, with no company, client or personal data. Do not edit the `version` in
 `plugin.json` or `RELEASES.md`: the release writes both.
 
-The [wiki](https://github.com/Kings-Platform/KingsAI/wiki) is a separate repository, and a fork cannot push to it. Put the new
-text in the pull request description, with the name of the page: the maintainer publishes it.
+The [documentation site](https://kings-platform.github.io/KingsAI/) is built from the plugins and from the
+[wiki](https://github.com/Kings-Platform/KingsAI/wiki), which holds the guides. The wiki is a separate repository and
+a fork cannot push to it. Put the new text in the pull request description, with the name of the page: the maintainer
+publishes it.
 
 ## Pull request title
 
@@ -84,6 +86,7 @@ turn the pull request into a draft and back to ready.
 | Verify | Title, manifests, plugin lint, workflow audit, secrets in every commit, and vulnerable [dependencies](https://github.com/Kings-Platform/KingsActions/wiki/Dependency-review) |
 | Python | The unit tests |
 | Eval | The eval cases of the plugins. **Skipped on a fork** |
+| Docs | The documentation site builds. Not required |
 | Result | Green only when the others are; a skipped Eval counts as passing. It is the required check |
 
 The evals spend Claude quota and a fork gets no secrets. You can run them with your own account: each plugin's

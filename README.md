@@ -22,7 +22,7 @@ one context, and you install only the ones you need.
 | Tool | When |
 |---|---|
 | [Claude Code](https://code.claude.com) | Always |
-| [Other tools](https://github.com/Kings-Platform/KingsAI/wiki) | Some skills, listed on the page of their plugin |
+| [Other tools](https://kings-platform.github.io/KingsAI/guides/Requirements.html) | Some skills, listed by plugin |
 
 ## Install
 
@@ -40,17 +40,19 @@ Open a new Claude Code session and ask in your own words, such as "write the REA
 
 | Plugin | For |
 |---|---|
-| [`kings-core`](https://github.com/Kings-Platform/KingsAI/wiki/kings-core) | Any project: living docs, reviews, new demands, READMEs |
-| [`kings-general`](https://github.com/Kings-Platform/KingsAI/wiki/kings-general) | Utilities: Notion, WhatsApp Web, remote sessions, disk space |
-| [`kings-swift`](https://github.com/Kings-Platform/KingsAI/wiki/kings-swift) | Swift and iOS: code style and unit tests |
-| [`kings-workspace`](https://github.com/Kings-Platform/KingsAI/wiki/kings-workspace) | Delivery: planning, board cards, user flows, pull requests |
+| [`kings-core`](https://kings-platform.github.io/KingsAI/plugins/kings-core.html) | Any project: living docs, reviews, new demands, READMEs |
+| [`kings-general`](https://kings-platform.github.io/KingsAI/plugins/kings-general.html) | Utilities: Notion, WhatsApp Web, remote sessions, disk space |
+| [`kings-swift`](https://kings-platform.github.io/KingsAI/plugins/kings-swift.html) | Swift and iOS: code style and unit tests |
+| [`kings-workspace`](https://kings-platform.github.io/KingsAI/plugins/kings-workspace.html) | Delivery: planning, board cards, user flows, pull requests |
 | [`kings-career`](https://github.com/Kings-Products/KingsCareer) | Job search, from finding roles to interviews (own repository) |
 
 ## Documentation
 
-- [Install and updates](https://github.com/Kings-Platform/KingsAI/wiki/Install-and-updates): scopes and auto-update
-- [Global instructions](https://github.com/Kings-Platform/KingsAI/wiki/Global-instructions): point the skills to your own guides
-- [Maintenance](https://github.com/Kings-Platform/KingsAI/wiki/Maintenance): structure, adding a skill, validating and releases
+Every plugin, skill and agent is on the [documentation site](https://kings-platform.github.io/KingsAI/).
+
+- [Install and updates](https://kings-platform.github.io/KingsAI/guides/Install-and-updates.html): scopes and auto-update
+- [Global instructions](https://kings-platform.github.io/KingsAI/guides/Global-instructions.html): point the skills to your own guides
+- [Maintenance](https://kings-platform.github.io/KingsAI/guides/Maintenance.html): structure, adding a skill, validating and releases
 
 ## Author
 
