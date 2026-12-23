@@ -1,6 +1,7 @@
 # KingsAI
 
 ![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://kings-platform.github.io/KingsAI/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 
 A [Claude Code](https://code.claude.com) marketplace of reusable skills and agents. Each plugin covers
@@ -22,7 +23,7 @@ one context, and you install only the ones you need.
 | Tool | When |
 |---|---|
 | [Claude Code](https://code.claude.com) | Always |
-| [Other tools](https://github.com/Kings-Platform/KingsAI/wiki) | Some skills, listed on the page of their plugin |
+| [Other tools](https://kings-platform.github.io/KingsAI/guides/Requirements.html) | Some skills, listed by plugin |
 
 ## Install
 
@@ -40,17 +41,17 @@ Open a new Claude Code session and ask in your own words, such as "write the REA
 
 | Plugin | For |
 |---|---|
-| [`kings-core`](https://github.com/Kings-Platform/KingsAI/wiki/kings-core) | Any project: living docs, reviews, new demands, READMEs |
-| [`kings-general`](https://github.com/Kings-Platform/KingsAI/wiki/kings-general) | Utilities: Notion, WhatsApp Web, remote sessions, disk space |
-| [`kings-swift`](https://github.com/Kings-Platform/KingsAI/wiki/kings-swift) | Swift and iOS: code style and unit tests |
-| [`kings-workspace`](https://github.com/Kings-Platform/KingsAI/wiki/kings-workspace) | Delivery: planning, board cards, user flows, pull requests |
+| [`kings-core`](https://kings-platform.github.io/KingsAI/plugins/kings-core.html) | Any project: living docs, reviews, new demands, READMEs |
+| [`kings-general`](https://kings-platform.github.io/KingsAI/plugins/kings-general.html) | Utilities: Notion, WhatsApp Web, remote sessions, disk space |
+| [`kings-swift`](https://kings-platform.github.io/KingsAI/plugins/kings-swift.html) | Swift and iOS: code style and unit tests |
+| [`kings-workspace`](https://kings-platform.github.io/KingsAI/plugins/kings-workspace.html) | Delivery: planning, board cards, user flows, pull requests |
 | [`kings-career`](https://github.com/Kings-Products/KingsCareer) | Job search, from finding roles to interviews (own repository) |
 
 ## Documentation
 
-- [Install and updates](https://github.com/Kings-Platform/KingsAI/wiki/Install-and-updates): scopes and auto-update
-- [Global instructions](https://github.com/Kings-Platform/KingsAI/wiki/Global-instructions): point the skills to your own guides
-- [Maintenance](https://github.com/Kings-Platform/KingsAI/wiki/Maintenance): structure, adding a skill, validating and releases
+> [!IMPORTANT]
+> The [site](https://kings-platform.github.io/KingsAI/) has the complete documentation: every plugin, skill and
+> agent, how they work together, and the guides.
 
 ## Author
 
