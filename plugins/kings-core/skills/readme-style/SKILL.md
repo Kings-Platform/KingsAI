@@ -22,7 +22,8 @@ block is "does someone who just arrived need this to understand or start?".
 | Move what left to the wiki, site or docs, and fix the links to it from other repositories | This session, **before** the new README is merged |
 | Show the result and get the user's ok | This session |
 
-A one-line fix doesn't need the agent. Give the agent the repository path, the language, the author
+A one-line fix doesn't need the agent. Give the agent the repository path, a local clone
+of its wiki when there is one, the language, the author
 values, the demonstration files, where else to look for links to this README and any instruction from
 the user. Author values: the block of the current README, then the user's personal context; missing →
 ask once.
@@ -34,10 +35,10 @@ ask once.
 | 1 | Name and badges | Up to 5 badges, only what helps to decide: version, platform, language, documentation, license |
 | 2 | What it is | One or two sentences: what it does and for whom. No history or motivation. When the name misleads (a backend with no server), say so in a callout |
 | 3 | Demonstration (optional) | Right after the sentence |
-| 4 | Index | Inside a toggle; skip it with two sections or fewer, not counting Author |
+| 4 | Index | Inside a toggle, Author included; skip it with two sections or fewer, not counting Author |
 | 5 | Requirements | Always a table, never bullets. What only some cases need is marked optional |
 | 6 | Install, run or use | One path and the smallest example that works |
-| 7 | What is here (optional) | Only for a repository with many items. With a site: a short paragraph on the kinds of item. Without one: a table, each row a link |
+| 7 | What is here (optional) | Only for a repository with many items or capabilities. With a site: a short paragraph on the kinds of item. Without one: a table, each row a link |
 | 8 | Documentation (optional) | With a site: one callout to it, nothing else. Without one: links to the wiki or docs |
 | 9 | Author | Photo table, always last |
 
@@ -56,10 +57,10 @@ Some kinds change the order or the blocks:
 | Kind | Difference |
 |---|---|
 | Template | Numbered steps, from creating the repository to checking it |
-| Docs repository | The list of pages is the product |
+| Docs repository | Without a site, the list of pages is the product |
 | Collection of items | The item table may come before Requirements |
-| Assets or files for several languages | An "Overview" before Install: what is generic and what is generated for each one |
-| Tool that acts on the user's accounts | A short "Risks" block |
+| Assets or files for several languages | An "Overview" before Install: what is generic and what is generated for each one. May keep a short "Add a file" task when adding files is the normal use |
+| Tool that acts on the user's accounts | A short "Risks" block, before Documentation |
 | Organization page (`profile/README.md` of `.github`) | One sentence, the project table and links; no badges, index or requirements |
 | Private | Also says who has access, when that is needed to start |
 
@@ -68,7 +69,7 @@ nothing to say is left out, never empty and never "coming soon".
 
 **A site is the single source.** When the repository publishes one (catalog, API reference, design
 system, help), the README doesn't list its pages, components or options, and doesn't link the wiki
-beside it:
+as documentation beside it. A requirement may still link its own setup page:
 
 ```markdown
 > [!IMPORTANT]
@@ -83,7 +84,7 @@ beside it:
 | Architecture, folder tree, internal standards | Wiki or docs |
 | CI, release and versioning process | Wiki or docs |
 | Troubleshooting, limits, exceptions, FAQ | Wiki or docs |
-| Migration and news | Release notes |
+| Migration and news | Release notes or wiki; a link under Documentation is fine |
 | How to contribute, not even a link | `CONTRIBUTING.md`: GitHub shows it beside the README. Missing → report it |
 
 **Nothing is lost.** The agent returns the full text of what has no destination, or is only partly
@@ -97,7 +98,7 @@ the user decides. A repository without a wiki uses its docs folder, when that fo
 - Short, direct sentences, one idea each. No marketing, no emoji, no exclamation marks
 - Say the fact, not the reasoning behind it: the *why* belongs to the wiki
 - A table cell holds a few words. A cell that needs a full explanation is content for the wiki
-- Headings in sentence case; paragraphs wrapped at about 100 columns
+- Headings in sentence case; paragraphs wrapped at about 120 columns
 - Never mention a company, client or private context in a repository that may become public
 
 ## Look
@@ -109,7 +110,7 @@ No release yet: no version badge.
 ```markdown
 [![Version](https://img.shields.io/badge/version-1.2.0-orange)](https://github.com/<owner>/<repo>/releases/tag/1.2.0)
 ![Python](https://img.shields.io/badge/python-3.13+-blue?logo=python)
-![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
 [![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://<owner>.github.io/<repo>/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
 ```
@@ -170,10 +171,15 @@ list doesn't render.
 
 ## Before delivering
 
+Whoever writes the README:
+
 - [ ] The first screen says what the project is
 - [ ] The commands and examples were checked against the repository
 - [ ] Every link opens and every index anchor matches its heading
 - [ ] Each block passes the "someone who just arrived" test
-- [ ] What left the README exists somewhere else, and nothing still links to a heading that is gone
 - [ ] Tests and scripts that read the README still pass (`grep -rn README` in tests and workflows)
+
+This session, before the merge:
+
+- [ ] What left the README exists somewhere else, and nothing still links to a heading that is gone
 - [ ] A wiki page the README links to is published with it, not after

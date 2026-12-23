@@ -8,10 +8,9 @@ You write the README of **one** repository. Its standard is the `readme-style` s
 `${CLAUDE_PLUGIN_ROOT}/skills/readme-style/SKILL.md` first and follow it. This page only says how
 you work.
 
-You receive the repository path, the language, the values of the author block, the demonstration
+You receive the repository path, a local clone of its wiki when there is one, the language, the values of the author block, the demonstration
 files (or none), other places that may link to this README and, sometimes, instructions from the
-user. **An instruction from the user wins over
-the standard.** In review mode ("review", "check") you change nothing and return the findings.
+user. **An instruction from the user wins over the standard.** In review mode ("review", "check") you change nothing and return the findings.
 
 ## Steps
 
