@@ -18,12 +18,14 @@ block is "does someone who just arrived need this to understand or start?".
 | Step | Who |
 |---|---|
 | Read the repository, write or rewrite the README, list what left it | `readme-writer` agent, one repository per call |
-| Move what left to the wiki, site or docs | This session, **before** the new README is merged |
+| Review only, nothing edited | The same agent, in review mode |
+| Move what left to the wiki, site or docs, and fix the links to it from other repositories | This session, **before** the new README is merged |
 | Show the result and get the user's ok | This session |
 
-A one-line fix doesn't need the agent. Give the agent the repository path, the language, the
-available demonstration files and any instruction from the user. The values of the author block come
-from the user's personal context; missing → ask once.
+A one-line fix doesn't need the agent. Give the agent the repository path, the language, the author
+values, the demonstration files, where else to look for links to this README and any instruction from
+the user. Author values: the block of the current README, then the user's personal context; missing →
+ask once.
 
 ## The blocks, in order
 
@@ -32,12 +34,24 @@ from the user's personal context; missing → ask once.
 | 1 | Name and badges | Up to 4 badges, only what helps to decide: version, platform, language, license |
 | 2 | What it is | One or two sentences: what it does and for whom. No history or motivation |
 | 3 | Demonstration (optional) | Right after the sentence |
-| 4 | Index | Inside a toggle; skip it with three sections or fewer |
+| 4 | Index | Inside a toggle; skip it with three sections or fewer, not counting Author |
 | 5 | Requirements | The minimum, in one line or a short table. What only some cases need is marked optional |
 | 6 | Install, run or use | One path and the smallest example that works |
 | 7 | What is here (optional) | Only for a repository with many items: a short table, each row a link |
 | 8 | Documentation (optional) | Links to the wiki, site or docs that exist and aren't linked above |
 | 9 | Author | Photo table, always last |
+
+The smallest example (block 6), by kind of repository:
+
+| Kind | Example |
+|---|---|
+| App | Where to get it, then how to run the code |
+| Library | Install and one call |
+| Command line | Install and one command |
+| Actions and workflows | One `uses:` block |
+| Collection of items | How to use or try one of them |
+
+A private repository also says who has access, when that is needed to start.
 
 The names of the sections follow the task ("Install", "Run the code", "Quick usage"). A block with
 nothing to say is left out, never empty and never "coming soon".
@@ -52,8 +66,9 @@ nothing to say is left out, never empty and never "coming soon".
 | Troubleshooting, limits, exceptions, FAQ | Wiki or docs |
 | Migration and news | Release notes |
 
-**Nothing is deleted before it exists at its destination.** Without a destination, the content stays
-or the user decides. A link from another file or repository to a heading that leaves is fixed too.
+**Nothing is lost.** The agent returns the full text of what has no destination; this session moves
+it, or puts it back, before the merge. When there is no obvious place, the user decides. A repository
+without a wiki uses its docs folder, when that folder is in git.
 
 ## Writing
 
@@ -67,9 +82,16 @@ or the user decides. A link from another file or repository to a heading that le
 
 ## Look
 
-**Badges** (shields.io, flat style): version `orange` linked to the release, language `blue`,
-platform `lightgrey` or the brand color, license `brightgreen` linked to `LICENSE`. No release yet:
-no version badge.
+**Badges** (shields.io, flat style): version `orange` linked to the release, license `brightgreen`
+linked to `LICENSE`, language `blue`, platform or tool in its brand color, the last two with `logo=`.
+No release yet: no version badge.
+
+```markdown
+[![Version](https://img.shields.io/badge/version-1.2.0-orange)](https://github.com/<owner>/<repo>/releases/tag/1.2.0)
+![Python](https://img.shields.io/badge/python-3.13+-blue?logo=python)
+![Windows](https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white)
+[![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
+```
 
 **Index:** the summary is "Índice" in Portuguese, "Index" in English. Keep the blank lines, or the
 list doesn't render.
@@ -99,7 +121,8 @@ list doesn't render.
 
 **Code:** always with a language on the fence. One `#` comment per step or per system.
 
-**Author:** heading `## Autor` / `## Author`, one cell per person.
+**Author:** heading `## Autor` / `## Author`, one cell per person. In Portuguese the image says
+`alt="Foto do <Name> no GitHub"`.
 
 ```html
 <table>
