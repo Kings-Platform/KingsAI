@@ -1,6 +1,6 @@
 {
   "name": "kings-core",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Agents and skills that work in any project: living docs, style review, code review rounds, new demands, README style, Figma files",
   "author": {
     "name": "Gui Reis",
