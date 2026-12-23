@@ -1,6 +1,6 @@
 ---
 name: remote-session
-description: Starts a new Claude Code session that keeps running in the background (tmux) with Remote Control on, so the user can drive it from claude.ai or the phone — or reopens an existing conversation that way. Use when the user says "create a new session", "open another remote session", "start a session called X", "spin up a session for <subject>", "resume that session remotely" — and brings back the ones that dropped: "resume the remotes", "bring my remote sessions back", "the remote sessions are offline", "retoma os remotes", "volta as sessões remotas". Runs `kings ai-session` / `kings ai-resume`.
+description: 'Starts a new Claude Code session that keeps running in the background (tmux) with Remote Control on, so the user can drive it from claude.ai or the phone — or reopens an existing conversation that way. Use when the user says "create a new session", "open another remote session", "start a session called X", "spin up a session for <subject>", "resume that session remotely" — and brings back the ones that dropped: "resume the remotes", "bring my remote sessions back", "the remote sessions are offline", "retoma os remotes", "volta as sessões remotas". Runs `kings ai-session` / `kings ai-resume`.'
 ---
 
 # Remote session
