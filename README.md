@@ -19,8 +19,10 @@ one context, and you install only the ones you need.
 
 ## Requirements
 
-Claude Code. Some skills need [another tool](https://github.com/Kings-Platform/KingsAI/wiki), listed on
-the page of their plugin.
+| Tool | When |
+|---|---|
+| [Claude Code](https://code.claude.com) | Always |
+| [Other tools](https://github.com/Kings-Platform/KingsAI/wiki) | Some skills, listed on the page of their plugin |
 
 ## Install
 
