@@ -29,8 +29,8 @@ decide alone.
 
 1. **The standard** — this machine's override, or the default when there's none. **It always
    wins** — it's what code review enforces
-2. **Complementary conventions** the project's `CLAUDE.md` points to — only where the standard is
-   silent
+2. **Complementary conventions** the project's `AGENTS.md` or `CLAUDE.md` points to — only where
+   the standard is silent
 3. **The default**, when an override is the standard — only where both are silent
 
 A lower source that contradicts a higher one is not applied: follow the higher one and mention the

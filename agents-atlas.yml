@@ -1,0 +1,5 @@
+# Documentation site, built by .github/scripts/build-site.sh. The guides come from the wiki.
+commands:
+  - prefix: kings
+    repository: Kings-Platform/KingsScript
+    ignore: [help]

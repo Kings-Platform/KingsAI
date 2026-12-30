@@ -3,7 +3,12 @@ name: pr
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+
+concurrency:
+  group: pr-${{ github.workflow }}-${{ github.ref }}
+  # A newer push replaces the run, turning the PR into a draft stops it, and marking it ready starts over.
+  cancel-in-progress: true
 
 permissions: {}
 
@@ -18,6 +23,8 @@ jobs:
       pull-requests: read
     uses: Kings-Platform/KingsActions/.github/workflows/plugin-pipeline.yml@v2
     with:
+      # Only a merge into these branches makes a version: a PR into any other needs no type.
+      pr-title-version-branches: main
       audit-min-severity: low
       eval: true
       eval-paths: plugins/**
@@ -27,6 +34,22 @@ jobs:
       private-names: ${{ secrets.PRIVATE_NAMES }}
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      # Turns the Self-update job on: a CI-only PR of the Kings Agent merges itself after Result.
+      actions-bot-private-key: ${{ secrets.KINGS_ACTIONS_BOT_PRIVATE_KEY }}
+
+  # Not a required check: a problem in KingsCareer must not hold a merge here.
+  docs:
+    name: Docs
+    if: ${{ github.event.pull_request.draft != true }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: Kings-Platform/KingsActions/.github/workflows/site-build.yml@v2
+    with:
+      install: agents-atlas~=0.5.0
+      command: .github/scripts/build-site.sh
+      site-dir: build/site
+      wiki: true
 
   label:
     name: Label
@@ -39,3 +62,11 @@ jobs:
       - uses: actions/labeler@v7
         with:
           sync-labels: true
+
+  # Beside the pipeline and never a required check: a drawing that fails must not hold a merge.
+  actions-flow-diff:
+    if: ${{ github.event.pull_request.draft != true }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Kings-Platform/KingsActions/.github/workflows/actions-flow-diff.yml@v2

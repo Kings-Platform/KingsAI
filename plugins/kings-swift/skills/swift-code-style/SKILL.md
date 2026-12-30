@@ -15,7 +15,8 @@ This skill holds **no rules** — only where they are and how to apply them.
 
 1. **The standard** — this machine's override, or the default when there's none. **It wins** on
    everything it covers
-2. **Conventions** the project's `CLAUDE.md` points to — only where the standard is silent
+2. **Conventions** the project's `AGENTS.md` or `CLAUDE.md` points to — only where the standard is
+   silent
 3. **The default**, when an override is the standard — only where both are silent
 
 A lower source that contradicts a higher one is **not** applied — mention the conflict instead.

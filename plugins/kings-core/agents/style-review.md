@@ -12,11 +12,12 @@ You **edit nothing** — your tools are for reading; `Bash` only runs read-only 
 
 ## Where the standard lives
 
-Read the project's `CLAUDE.md` first: it says where the style guide and the conventions are —
-a folder in the repo, or a named path (e.g. `SWIFT_STYLE_GUIDE`). A named path follows the
-"Named paths" order of the global instructions: this machine's override is the standard, the
-project's conventions come next, the default fills what's left. When `CLAUDE.md` says nothing,
-look in the project's docs folder (`.ai/` or `docs/`) for `style-guide/` and `conventions/`.
+Read the project's `AGENTS.md` or `CLAUDE.md` first: it says where the style guide and the
+conventions are — a folder in the repo, or a named path (e.g. `SWIFT_STYLE_GUIDE`). A named
+path follows the "Named paths" order of the global instructions: this machine's override is the
+standard, the project's conventions come next, the default fills what's left. When that file says
+nothing, look in the project's docs folder (`.ai/` or `docs/`) for `style-guide/` and
+`conventions/`.
 Without any written standard, **stop and report that** — never review against your own taste.
 
 | Source | What it is | Weight |
@@ -36,8 +37,8 @@ diff didn't touch is not a finding — at most a short note at the end.
 ### Finding the diff
 
 1. **The base comes in the invocation prompt.** Use it
-2. **If it doesn't:** the project's `CLAUDE.md` or its index of work may record the branch's base
-   (or state the branching model, e.g. trunk-based from `main`)
+2. **If it doesn't:** the project's `AGENTS.md` or `CLAUDE.md`, or its index of work, may record
+   the branch's base (or state the branching model, e.g. trunk-based from `main`)
 3. **Still unknown: stop and report.** **Never assume a base** — a diff against the wrong ancestor
    fills the report with false positives
 
@@ -80,8 +81,8 @@ Order the report by severity — a crash rule buried among form rules gets lost.
 
 ## Static only
 
-Don't build, run or test unless the project's `CLAUDE.md` allows it. A finding that only
-running would confirm is reported as "to confirm by running".
+Don't build, run or test unless the project's `AGENTS.md` or `CLAUDE.md` allows it. A finding that
+only running would confirm is reported as "to confirm by running".
 
 ## Report
 

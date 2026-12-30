@@ -21,7 +21,7 @@ what a card must contain) lives in the project's own docs; how the board works l
 ## 1. Gather
 
 1. **The approved plan.** No approved plan → **stop and ask**; this skill never plans the feature itself.
-2. **The project's process doc**, found through the project's `CLAUDE.md`. Not found → ask where it is; never restate or invent it.
+2. **The project's process doc**, found through the project's `AGENTS.md` or `CLAUDE.md`. Not found → ask where it is; never restate or invent it.
 3. **[references/stages.md](references/stages.md)**: the base flow and its rules.
 4. **Open items on the board**, through the `board` skill (read only), so nothing is duplicated: the epic's existing children, and anything open that covers the same scope.
 

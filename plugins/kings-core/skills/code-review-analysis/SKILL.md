@@ -11,8 +11,8 @@ of a round, so no step gets lost in the rush.
 ## 1. Find (or create) the notes file
 
 `CR-<PR number>-<short title>.md`, **inside the folder of the demand** the PR belongs to (the
-project's `CLAUDE.md` or index of work says where demands live). Creating it is part of the flow —
-no need to ask.
+project's `AGENTS.md` or `CLAUDE.md`, or its index of work, says where demands live). Creating it
+is part of the flow — no need to ask.
 
 ```markdown
 # CR-123 — <PR title>
@@ -51,8 +51,8 @@ A project can define its own format in its docs — then it wins.
 4. **Pre-analyze right away** — don't wait to be asked. Validate against the real code: open the
    cited file, count what must be counted. A confident comment is not a correct one
 5. **Update the status table** at the top
-6. **Project extra steps** — the project's `CLAUDE.md` may define more (e.g. a ticket field that
-   follows the review state)
+6. **Project extra steps** — the project's `AGENTS.md` or `CLAUDE.md` may define more (e.g. a
+   ticket field that follows the review state)
 7. **Summary to the user:** how many points, which hold, the most serious one, what's decided and
    what still needs their call
 

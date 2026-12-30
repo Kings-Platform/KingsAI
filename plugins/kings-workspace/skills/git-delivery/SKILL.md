@@ -6,8 +6,9 @@ description: Takes work that is done to a branch, a commit, a pull request and t
 # Git delivery
 
 This skill holds the **steps**. The **rules** (branch names, title, body, labels, language, evidence, merge
-method) are the repository's: its `CLAUDE.md`, the docs it points to, its PR template, or the project's own
-git skill. Nothing written → follow the last merged PRs of that repository.
+method) are the repository's: its `AGENTS.md` or `CLAUDE.md`, the docs it points to, its PR
+template, or the project's own git skill. Nothing written → follow the last merged PRs of that
+repository.
 
 | Step | Who |
 |---|---|
