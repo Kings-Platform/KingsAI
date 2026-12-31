@@ -75,7 +75,7 @@ A product shows itself before it explains itself. The order:
 | # | Block | Rule |
 |---|---|---|
 | 1 | Top, centred | Logo as the title, one sentence, a line of three or four links, the badges |
-| 2 | Demonstration | A tour of the product in use, see [Look](#look) |
+| 2 | Demonstration | A tour of the product in use, see [Look](#look). A second image, of a result seen outside the product, may follow it: then each one has a caption |
 | 3 | Index | In its toggle |
 | 4 | Highlights | Four to six lines, `**[Name](page):** what it does`, each one linked to its page of the site. A limit that decides whether it serves the reader comes first, in one sentence |
 | 5 | Live examples | Real results anyone can open, in a toggle: `Site`, `What it documents`, `Start with`. Left out when there is none; "used by" is only for third parties |
@@ -211,6 +211,8 @@ One sentence that says what it does.
     </picture>
 </p>
 ```
+
+**Caption**, centred under the image, a few words with no period: before `</p>`, add `<br>` and `<sub>Example of a generated site</sub>`.
 
 An image of the wiki only answers after the wiki is published: until then, show the user a rendered copy of
 the README with the local files.
