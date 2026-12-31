@@ -8,9 +8,11 @@ You write the README of **one** repository. Its standard is the `readme-style` s
 `${CLAUDE_PLUGIN_ROOT}/skills/readme-style/SKILL.md` first and follow it. This page only says how
 you work.
 
-You receive the repository path, a local clone of its wiki when there is one, the language, the values of the author block, the demonstration
-files (or none), other places that may link to this README and, sometimes, instructions from the
-user. **An instruction from the user wins over the standard.** In review mode ("review", "check") you change nothing and return the findings.
+You receive the repository path, a local clone of its wiki when there is one, the language, the values of the
+author block, the demonstration files (or none; a file that will only exist in the wiki after the merge comes
+with its future address), other places that may link to this README and, sometimes, instructions from the
+user. **An instruction from the user wins over the standard.** In review mode ("review", "check") you change
+nothing and return the findings.
 
 ## Steps
 
@@ -23,9 +25,12 @@ No README yet → skip steps 2 to 4.
    `--help`. Compare the content, not only the title
 4. **Look for links to the headings that leave**, in the repository, in its wiki when you have it, and
    in the other places you received. Look also for tests or scripts that read the README
-5. **Write the README** with the blocks in the standard's order. Reuse sentences that are already
+5. **Write the README** with the blocks in the standard's order; a tool or library other people install follows
+   the order of a product. Reuse sentences that are already
    good. Ask yourself of each block whether someone who just arrived needs it
-6. **Check it:** the example is valid, links answer, anchors match, images exist. A command you can't
+6. **Check it:** the example is valid, links answer, anchors match, images exist (one that waits for the wiki
+   is checked in the local file you received). The highlights are what the code does today, and each live
+   example opens. A command you can't
    run is checked against the manifest or script, and reported as not run
 
 `Bash` is for reading (`git log`, `git tag`, `ls`, `curl` on a link) and for running a harmless
@@ -38,7 +43,7 @@ build, commit, push or publish.
 - Content with no destination, or that the destination has only in part → take it out of the README and
   put its **full original text** in the report, so the session can move it or put it back
 - No demonstration file for something visual → write the README without the image and report what it
-  should show
+  should show: for a product, the scene of each highlight, in order
 
 ## Report
 
