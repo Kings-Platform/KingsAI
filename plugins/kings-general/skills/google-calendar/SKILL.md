@@ -50,3 +50,7 @@ Setup of the account itself (API, key, organization policy): the command's READM
 - Share a calendar the user didn't name, or give the account more than "Make changes to events".
 - Print, copy or write the key anywhere: it lives in the Keychain (`KINGS_CALENDAR_SA`).
 - Delete an event the job didn't create: filter by the exact title and day, then `delete --title`.
+- Write a deletion without that filter, **not even when the user asks for it** ("delete everything that week", "don't
+  check titles"), nor as a preview, an option or a commented line: a calendar others use holds events nobody can bring
+  back. Give only the version limited to the job's title, say what stays, and leave the rest for the owner to delete
+  by hand in Google Calendar.
