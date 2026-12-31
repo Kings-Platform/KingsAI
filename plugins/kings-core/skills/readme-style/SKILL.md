@@ -32,7 +32,7 @@ ask once.
 
 | # | Block | Rule |
 |---|---|---|
-| 1 | Name and badges | Up to 5 badges, only what helps to decide: version, platform, language, documentation, license |
+| 1 | Name and badges | CI, when the repository has it, plus up to 5 badges, only what helps to decide: version, platform, language, documentation, license |
 | 2 | What it is | One or two sentences: what it does and for whom. No history or motivation. When the name misleads (a backend with no server), say so in a callout |
 | 3 | Demonstration (optional) | Right after the sentence |
 | 4 | Index | Inside a toggle, Author included; skip it with two sections or fewer, not counting Author |
@@ -109,6 +109,7 @@ No release yet: no version badge.
 
 ```markdown
 [![Version](https://img.shields.io/badge/version-1.2.0-orange)](https://github.com/<owner>/<repo>/releases/tag/1.2.0)
+[![CI](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/<workflow>.yml?branch=main&event=push&label=CI)](https://github.com/<owner>/<repo>/actions/workflows/<workflow>.yml?query=branch%3Amain)
 ![Python](https://img.shields.io/badge/python-3.13+-blue?logo=python)
 ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
 [![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://<owner>.github.io/<repo>/)
@@ -116,6 +117,8 @@ No release yet: no version badge.
 ```
 
 - **Documentation:** only with a site. The left side is the platform that hosts it, always clickable
+- **CI:** right after the version. `<workflow>` is the one that runs the tests on a push to the default branch, never
+  the one of the pull requests. No such workflow, or a private repository: no CI badge
 - **Version:** a dynamic badge (`github/v/release`, `pypi/v`) when the release is automatic; the
   fixed one when the release updates it. A repository used by major tag shows the tag
   (`release-v2`); one where each item has its own version shows none
