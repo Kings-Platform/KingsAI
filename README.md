@@ -1,5 +1,6 @@
 # KingsAI
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Kings-Platform/KingsAI/release.yml?branch=main&event=push&label=CI)](https://github.com/Kings-Platform/KingsAI/actions/workflows/release.yml?query=branch%3Amain)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)
 [![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://kings-platform.github.io/KingsAI/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-brightgreen)](./LICENSE)
